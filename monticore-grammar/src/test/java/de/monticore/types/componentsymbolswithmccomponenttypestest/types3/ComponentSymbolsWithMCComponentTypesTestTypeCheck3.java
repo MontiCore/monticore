@@ -17,6 +17,10 @@ public class ComponentSymbolsWithMCComponentTypesTestTypeCheck3
     extends MCComponentTypesTypeCheck3 {
 
   public static void init() {
+    init(true);
+  }
+
+  public static void init(boolean registerCollectionTypeVisitor) {
     ComponentSymbolsWithMCComponentTypesTestTraverser traverser =
         ComponentSymbolsWithMCComponentTypesTestMill.inheritanceTraverser();
     Type4Ast type4Ast = new Type4Ast();
@@ -26,10 +30,12 @@ public class ComponentSymbolsWithMCComponentTypesTestTypeCheck3
     basicTypes.setType4Ast(type4Ast);
     traverser.add4MCBasicTypes(basicTypes);
 
-    MCCollectionTypesTypeVisitor collectionTypes =
-        new MCCollectionTypesTypeVisitor();
-    collectionTypes.setType4Ast(type4Ast);
-    traverser.add4MCCollectionTypes(collectionTypes);
+    if (registerCollectionTypeVisitor) {
+      MCCollectionTypesTypeVisitor collectionTypes =
+          new MCCollectionTypesTypeVisitor();
+      collectionTypes.setType4Ast(type4Ast);
+      traverser.add4MCCollectionTypes(collectionTypes);
+    }
 
     MCSimpleGenericTypesTypeVisitor genericTypes =
         new MCSimpleGenericTypesTypeVisitor();
@@ -38,7 +44,6 @@ public class ComponentSymbolsWithMCComponentTypesTestTypeCheck3
 
     MCComponentTypesTypeVisitor componentTypes =
         new MCComponentTypesTypeVisitor();
-    componentTypes.setType4Ast(type4Ast);
     componentTypes.setCompType4Ast(compType4Ast);
     traverser.add4MCComponentTypes(componentTypes);
     traverser.setMCComponentTypesHandler(componentTypes);

@@ -18,7 +18,6 @@ import de.monticore.types.mccomponenttypes._ast.ASTMCGenericComponentType;
 import de.monticore.types.mccomponenttypes._ast.ASTMCQualifiedComponentType;
 import de.monticore.types.mcfullgenerictypes.MCFullGenericTypesMill;
 import de.monticore.types.mcsimplegenerictypes._ast.ASTMCBasicGenericType;
-import de.monticore.types3.Type4Ast;
 import de.se_rwth.commons.logging.Log;
 import de.se_rwth.commons.logging.LogStub;
 import org.junit.jupiter.api.BeforeEach;
@@ -100,6 +99,30 @@ public class MCComponentTypesTypeCheck3Test extends AbstractMCTest {
   }
 
   @Test
+  public void shouldSkipTypeArgumentsOfUnresolvableComponent() throws IOException {
+    ASTMCComponentType ast = scoped(parse("Missing<UnknownType>").orElseThrow());
+
+    assertTrue(MCComponentTypesTypeCheck3.compTypeFromAST(ast).isEmpty());
+    MCAssertions.assertHasFindingStartingWith("0xD0104");
+  }
+
+  @Test
+  public void shouldPreserveArgumentPositionsWithoutWrapperTypeVisitor() throws IOException {
+    ComponentSymbolsWithMCComponentTypesTestTypeCheck3.init(false);
+    TypeSymbol string = addType("String");
+    addComponent("Generic");
+    ASTMCComponentType ast = scoped(parse("Generic<UnknownType,String>").orElseThrow());
+
+    var arguments = MCComponentTypesTypeCheck3.compTypeFromAST(ast).orElseThrow()
+        .asGenericComponentType().getTypeBindingsAsList();
+
+    assertEquals(2, arguments.size());
+    assertTrue(arguments.getFirst().isObscureType());
+    assertSame(string, arguments.get(1).getTypeInfo());
+    MCAssertions.assertHasFindingStartingWith("0xA0324");
+  }
+
+  @Test
   public void shouldCacheUnresolvableComponentAndReportItOnce() throws IOException {
     ASTMCComponentType ast = scoped(parse("Missing").orElseThrow());
 
@@ -132,8 +155,6 @@ public class MCComponentTypesTypeCheck3Test extends AbstractMCTest {
         .mCWildcardTypeArgumentBuilder()
         .build();
     MCComponentTypesTypeVisitor visitor = new MCComponentTypesTypeVisitor();
-    visitor.setType4Ast(new Type4Ast());
-    visitor.setCompType4Ast(new CompType4Ast());
 
     assertTrue(visitor.calculateTypeArguments(List.of(unsupported)).isEmpty());
     MCAssertions.assertHasFindingStartingWith("0xD0106");

@@ -310,6 +310,7 @@ checkArtifactsMCVarDeclarationStatements.dependsOn(checkArtifactsExpressionsBasi
 checkArtifactsMCVarDeclarationStatements.dependsOn(checkArtifactsOOSymbols)
 
 checkArtifactsBasicSymbols.dependsOn(checkArtifactsMCBasics)
+checkArtifactsCompSymbols.dependsOn(checkArtifactsMCBasics, checkArtifactsBasicSymbols)
 
 checkArtifactsOOSymbols.dependsOn(checkArtifactsBasicSymbols)
 

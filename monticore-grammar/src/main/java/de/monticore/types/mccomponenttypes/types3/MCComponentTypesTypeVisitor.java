@@ -17,7 +17,7 @@ import de.monticore.types.mccomponenttypes._ast.ASTMCQualifiedComponentType;
 import de.monticore.types.mccomponenttypes._visitor.MCComponentTypesHandler;
 import de.monticore.types.mccomponenttypes._visitor.MCComponentTypesTraverser;
 import de.monticore.types.mccomponenttypes._visitor.MCComponentTypesVisitor2;
-import de.monticore.types3.AbstractTypeVisitor;
+import de.monticore.types3.TypeCheck3;
 import de.se_rwth.commons.logging.Log;
 import org.checkerframework.checker.nullness.qual.NonNull;
 
@@ -26,7 +26,7 @@ import java.util.List;
 import java.util.Optional;
 
 /** Calculates component type expressions for the MCComponentTypes grammar. */
-public class MCComponentTypesTypeVisitor extends AbstractTypeVisitor
+public class MCComponentTypesTypeVisitor
     implements MCComponentTypesVisitor2, MCComponentTypesHandler {
 
   protected static final String AMBIGUOUS_REFERENCE =
@@ -64,8 +64,6 @@ public class MCComponentTypesTypeVisitor extends AbstractTypeVisitor
 
   @Override
   public void handle(@NonNull ASTMCGenericComponentType node) {
-    node.getMCTypeArgumentList()
-        .forEach(typeArgument -> typeArgument.accept(getTraverser()));
     endVisit(node);
   }
 
@@ -111,9 +109,8 @@ public class MCComponentTypesTypeVisitor extends AbstractTypeVisitor
     List<SymTypeExpression> types = new ArrayList<>(typeArguments.size());
     for (ASTMCTypeArgument typeArgument : typeArguments) {
       Optional<ASTMCType> type = typeArgument.getMCTypeOpt();
-      if (type.isPresent()
-          && getType4Ast().hasPartialTypeOfTypeIdentifier(typeArgument)) {
-        types.add(getType4Ast().getPartialTypeOfTypeId(typeArgument));
+      if (type.isPresent()) {
+        types.add(TypeCheck3.symTypeFromAST(type.get()));
       }
       else {
         Log.error(UNSUPPORTED_TYPE_ARGUMENT);
