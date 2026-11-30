@@ -4,7 +4,10 @@
 int pos;
 <#list mandatoryChanges as change>
 
-  <#if change.isObjectWithinOpt()>if(m.${change.getObjectName()}.isPresent()) {</#if>
+  <#if change.isObjectWithinOpt()>
+    <#-- opt [[ list [[ X ]] ]]: X is no field of the match, get_X() returns Optional<List<T>> -->
+    <#if hierarchyHelper.isListWithinOptionalStructure(change.getObjectName())>if(get_${change.getObjectName()}().isPresent()) {<#else>if(m.${change.getObjectName()}.isPresent()) {</#if>
+  </#if>
 
 
   <#if change.isPrimitiveType() || change.isValueStringList() >

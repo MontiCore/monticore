@@ -560,11 +560,15 @@ public class ChangeOperationFactory {
     if(!builder.isPrimitiveType() && !builder.isValueStringList() && builder.isPresentOldValue()) {
       boolean oldValueWithinOpt = hierarchyHelper.isWithinOptionalStructure(builder.getOldValue());
       boolean oldValueWithinList = hierarchyHelper.isWithinListStructure(builder.getOldValue());
+      boolean oldValueListInOpt = hierarchyHelper.isListWithinOptionalStructure(builder.getOldValue());
       builder.setOldValueWithinOpt(oldValueWithinOpt);
       builder.setOldValueWithinList(oldValueWithinList);
       String oldValueGetter;
-      if (oldValueWithinOpt && oldValueWithinList && objectWithinList) {
-        // Special case for nested Opt inside List
+      if (oldValueWithinOpt && oldValueWithinList && objectWithinList
+          && !oldValueListInOpt) {
+        // Special case for nested Opt inside List (list [[ opt [[ X ]] ]]):
+        // get_X() returns List<Optional<T>>.
+        // For opt [[ list [[ X ]] ]], get_X() returns Optional<List<T>> (see below)
         oldValueGetter = "get_" + builder.getOldValue() + "()";
       } else if (oldValueWithinOpt && oldValueWithinList) {
         oldValueGetter = "get_" + builder.getOldValue() + "().get()";
