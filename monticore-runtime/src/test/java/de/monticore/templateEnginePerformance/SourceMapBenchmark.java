@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
@@ -101,8 +102,8 @@ public class SourceMapBenchmark {
 
     System.out.println("=== " + templateName + " ===");
     System.out.printf(Locale.ROOT,
-        "  Baseline (OFF)               : Took %6dms for %6d iterations (%.4f ms/iter)%n",
-        baseline.totalMillis, baseline.iterations, baseline.avgMillis());
+        "  Baseline (OFF)               : Took %8.2fms for %6d iterations (mean: %.4f ms, median: %.4f ms, stdDev: %.4f ms)%n",
+        baseline.totalMillis, baseline.iterations, baseline.meanMillis, baseline.medianMillis, baseline.stdDevMillis);
     printComparison("SourceMap (addContent=false)", baseline, withMapNoContent);
     printComparison("SourceMap (addContent=true) ", baseline, withMapAndContent);
     System.out.println();
@@ -131,14 +132,21 @@ public class SourceMapBenchmark {
       }
 
       // Timed measurement
+      double[] samples = new double[1024];
+      int count = 0;
+      Stopwatch iterStopwatch = Stopwatch.createUnstarted();
       Stopwatch stopwatch = Stopwatch.createStarted();
-      long iterations = 0;
       while (stopwatch.elapsed(TimeUnit.SECONDS) < MEASURE_SECONDS) {
+        iterStopwatch.reset().start();
         generatorEngine.generate(templateName, OUTPUT_FILE, ASTNodeMock.INSTANCE, templateArgs);
-        iterations++;
+        double iterMillis = iterStopwatch.elapsed(TimeUnit.NANOSECONDS) / 1_000_000.0;
+        if (count == samples.length) {
+          samples = Arrays.copyOf(samples, samples.length * 2);
+        }
+        samples[count++] = iterMillis;
       }
-      long totalMillis = stopwatch.elapsed(TimeUnit.MILLISECONDS);
-      return new BenchmarkResult(totalMillis, iterations);
+      double totalMillis = stopwatch.elapsed(TimeUnit.NANOSECONDS) / 1_000_000.0;
+      return computeResult(totalMillis, samples, count);
     } finally {
       Reporting.off();
       Reporting.clearReportHooks();
@@ -146,17 +154,45 @@ public class SourceMapBenchmark {
     }
   }
 
-  protected void printComparison(String label, BenchmarkResult baseline, BenchmarkResult measured) {
-    double factor = measured.avgMillis() / baseline.avgMillis();
-    double overheadPercent = (factor - 1.0) * 100.0;
-    System.out.printf(Locale.ROOT,
-        "  %s : Took %6dms for %6d iterations (%.4f ms/iter)  [%.2fx / %+.1f%%]%n",
-        label, measured.totalMillis, measured.iterations, measured.avgMillis(), factor, overheadPercent);
+  protected BenchmarkResult computeResult(double totalMillis, double[] samples, int count) {
+    if (count == 0) {
+      return new BenchmarkResult(totalMillis, 0, Double.NaN, Double.NaN, Double.NaN);
+    }
+
+    double sum = 0.0;
+    for (int i = 0; i < count; i++) {
+      sum += samples[i];
+    }
+    double mean = sum / count;
+
+    double varianceSum = 0.0;
+    for (int i = 0; i < count; i++) {
+      double diff = samples[i] - mean;
+      varianceSum += diff * diff;
+    }
+    double stdDev = count > 1 ? Math.sqrt(varianceSum / (count - 1)) : 0.0;
+
+    Arrays.sort(samples, 0, count);
+    double median = (count % 2 == 1)
+        ? samples[count / 2]
+        : (samples[count / 2 - 1] + samples[count / 2]) / 2.0;
+
+    return new BenchmarkResult(totalMillis, count, mean, median, stdDev);
   }
 
-  protected record BenchmarkResult(long totalMillis, long iterations) {
-    double avgMillis() {
-      return iterations > 0 ? (double) totalMillis / iterations : Double.NaN;
-    }
+  protected void printComparison(String label, BenchmarkResult baseline, BenchmarkResult measured) {
+    double factor = measured.meanMillis / baseline.meanMillis;
+    double overheadPercent = (factor - 1.0) * 100.0;
+    System.out.printf(Locale.ROOT,
+        "  %s : Took %8.2fms for %6d iterations (mean: %.4f ms, median: %.4f ms, stdDev: %.4f ms)  [%.2fx / %+.1f%%]%n",
+        label, measured.totalMillis, measured.iterations, measured.meanMillis, measured.medianMillis, measured.stdDevMillis, factor, overheadPercent);
+  }
+
+  protected record BenchmarkResult(
+      double totalMillis,
+      long iterations,
+      double meanMillis,
+      double medianMillis,
+      double stdDevMillis) {
   }
 }
