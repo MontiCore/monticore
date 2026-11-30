@@ -20,6 +20,7 @@ import de.monticore.cdbasis._symboltable.ICDBasisScope;
 import de.monticore.codegen.cd2java.AbstractCreator;
 import de.monticore.codegen.cd2java.AbstractService;
 import de.monticore.codegen.cd2java._parser.ParserService;
+import de.monticore.codegen.cd2java._symboltable.SymbolTableService;
 import de.monticore.codegen.cd2java._visitor.VisitorService;
 import de.monticore.generating.templateengine.GlobalExtensionManagement;
 import de.monticore.generating.templateengine.StringHookPoint;
@@ -98,6 +99,7 @@ public class MillForSuperDecorator extends AbstractCreator<ASTCDCompilationUnit,
           .addCDMember(getSuperInheritanceTraverserMethod(superSymbol))
           .addCDMember(getSuperTypeDispatcherMethod(superSymbol))
           .addCDMember(getSuperPrettyPrintMethod(superSymbol))
+          .addCDMember(getSuperSymbols2JsonMethod(superSymbol))
           .build();
 
       if(!service.hasComponentStereotype(((ASTCDDefinition) superSymbol.getAstNode()).getModifier())){
@@ -282,6 +284,31 @@ public class MillForSuperDecorator extends AbstractCreator<ASTCDCompilationUnit,
     ASTCDMethod method = getCDMethodFacade().createMethod(PROTECTED.build(), returnType, "_prettyPrint", nodeParameter, printCommentsParameter);
 
     this.replaceTemplate(EMPTY_BODY, method, new StringHookPoint("return " + service.getMillFullName() + ".prettyPrint(node, printComments);"));
+    return method;
+  }
+
+  /**
+   * Creates the method that returns a Symbols2Json of the given super language,
+   * which uses the traverser of the Symbols2Json of this language.
+   *
+   * @param superSymbol The symbol of the super class diagram
+   * @return the internal method that overrides the one of the super mill
+   */
+  protected ASTCDMethod getSuperSymbols2JsonMethod(DiagramSymbol superSymbol) {
+    SymbolTableService symbolTableService = new SymbolTableService(service.getCDSymbol());
+    String superS2J = symbolTableService.getSymbols2JsonFullName(superSymbol);
+    String s2jTypeName = symbolTableService.getSymbols2JsonFullName();
+
+    ASTCDMethod method = getCDMethodFacade().createMethod(
+        PROTECTED.build(),
+        getMCTypeFacade().createQualifiedType(superS2J),
+        "_" + MillConstants.SYMBOLS2JSON);
+    this.replaceTemplate(EMPTY_BODY, method, new StringHookPoint(
+        s2jTypeName + " s2j = " + service.getMillFullName()
+            + "." + MillConstants.SYMBOLS2JSON + "();\n"
+            + "return new " + superS2J
+            + "(s2j.getTraverser(), s2j.getJsonPrinter());")
+    );
     return method;
   }
 
