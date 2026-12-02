@@ -12,7 +12,6 @@ import de.monticore.sourcemap.DecodedSource;
 import de.monticore.sourcemap.convenience.PositionMapping;
 import de.se_rwth.commons.SourcePosition;
 import de.se_rwth.commons.logging.Log;
-import freemarker.core.Environment;
 import freemarker.template.Template;
 import org.apache.commons.lang3.tuple.Pair;
 
@@ -143,15 +142,15 @@ public class SourceMapCalculator {
    * @param templateSource identifier of template source
    * @param astNode the AST-node tied to this output segment
    * @param isStart true, if marking the beginning of the node span, false for the end
+   * @param currentOut active FreeMarker output writer from the current environment
    */
-  public void report(int elementId, int lineInTemplate, int colInTemplate, String templateSource, ASTNode astNode, boolean isStart) {
+  public void report(int elementId, int lineInTemplate, int colInTemplate, String templateSource, ASTNode astNode, boolean isStart, Writer currentOut) {
     // Suppress recording if this is a config template
     if(Reporting.isConfigTemplate(template.getName()))
       return;
 
     // Flush any active FreeMarker transform writer (e.g. <@compress> / <#compress>) so that
     // buffered content is visible in the underlying ContentWriter before measuring positions.
-    Writer currentOut = getCurrentEnvironmentOut();
     boolean inCompressWriter = isStandardCompressWriter(currentOut);
     if (currentOut != null && currentOut != sw) {
       try {
@@ -235,11 +234,6 @@ public class SourceMapCalculator {
     }
   }
 
-  protected Writer getCurrentEnvironmentOut() {
-    Environment env = Environment.getCurrentEnvironment();
-    return env != null ? env.getOut() : null;
-  }
-
   protected boolean isStandardCompressWriter(Writer writer) {
     return writer != null && writer.getClass().getName().endsWith("StandardCompressWriter");
   }
@@ -293,18 +287,6 @@ public class SourceMapCalculator {
         break;
       }
     }
-  }
-
-  /**
-   * Records a mapping position for template source coordinates without an associated AST node.
-   * @param elementId identifier of the template element
-   * @param lineInTemplate line number within the template source
-   * @param colInTemplate column number within the template source
-   * @param templateSource identifier of template source
-   * @param isStart true, if marking the beginning of the node span, false for the end
-   */
-  public void report(int elementId, int lineInTemplate, int colInTemplate, String templateSource, boolean isStart) {
-    report(elementId, lineInTemplate, colInTemplate, templateSource, null, isStart);
   }
 
   /**
