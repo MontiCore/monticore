@@ -652,7 +652,7 @@ public final class HierarchyHelper {
    * @return the innermost structure containing the object, empty if the object is not within an
    * optional or list structure
    */
-  private Optional<ASTODObject> getInnermostStructure(String objectName) {
+  protected Optional<ASTODObject> getInnermostStructure(String objectName) {
     return Util.getAllODObjects(lhs).stream()
             .filter(odObj -> odObj.hasStereotype(ODRuleStereotypes.OPTIONAL)
                 || odObj.hasStereotype(ODRuleStereotypes.LIST))
