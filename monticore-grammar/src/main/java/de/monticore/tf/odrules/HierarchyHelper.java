@@ -628,6 +628,19 @@ public final class HierarchyHelper {
   }
 
   /**
+   * Checks if the list structure containing the object with the given name is
+   * itself within an optional structure, e.g., opt [[ list [[ X ]] ]] in
+   * contrast to list [[ opt [[ X ]] ]].
+   *
+   * @param objectName the object name
+   * @return whether the list containing the object is within an optional structure
+   */
+  public boolean isListWithinOptionalStructure(String objectName) {
+    String listParent = getListParent(objectName);
+    return listParent != null && isWithinOptionalStructure(listParent);
+  }
+
+  /**
    * Checks if the object with the given name is within an structure with the
    * given stereotype.
    *
