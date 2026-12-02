@@ -326,8 +326,11 @@ public class GlobalScopeClassDecorator extends AbstractCreator<ASTCDCompilationU
 
   protected ASTCDMethod createGetSymbols2JsonMethod(ASTCDAttribute s2j) {
     ASTCDMethod method = getCDMethodFacade().createMethod(PUBLIC.build(), s2j.getMCType(), "getSymbols2Json");
-    String s2jClassName = symbolTableService.getSymbols2JsonFullName();
-    HookPoint hookPoint = new TemplateHookPoint(TEMPLATE_PATH + "GetSymbols2Json", s2j.getName(), s2jClassName);
+    HookPoint hookPoint = new TemplateHookPoint(
+        TEMPLATE_PATH + "GetSymbols2Json",
+        s2j.getName(),
+        symbolTableService.getMillFullName()
+    );
     this.replaceTemplate(EMPTY_BODY, method, hookPoint);
     return method;
   }

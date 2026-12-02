@@ -21,6 +21,21 @@ if (!is_${create.getName()}_fix) {
             <#assign changeGetValue = change.getValue()>
           <#elseif change.isValueStringList()>
             <#assign changeGetValue = change.getValue()>
+          <#elseif change.isValueWithinList()>
+            <#-- the value is a list child: add all matched elements in match order -->
+            <#assign listParent = hierarchyHelper.getListParent(change.getValue())>
+            <#if listParent?? && hierarchyHelper.isWithinOptionalStructure(listParent)>
+              <#-- opt [[ list [[ X ]] ]]: get_X() returns Optional<List<T>> -->
+              <#assign listExpr = "get_${change.getValue()}().orElse(Collections.emptyList())">
+            <#elseif change.isValueWithinOpt()>
+              <#-- list [[ opt [[ X ]] ]]: get_X() returns List<Optional<T>> -->
+              <#assign listExpr = "get_${change.getValue()}().stream().flatMap(Optional::stream).toList()">
+            <#else>
+              <#-- list [[ X ]]: get_X() returns List<T> -->
+              <#assign listExpr = "get_${change.getValue()}()">
+            </#if>
+              for (${change.getType()} d : ${listExpr})
+            <#assign changeGetValue = "d">
           <#else>
             <#assign changeGetValue = "m.${change.getValue()}">
             <#if hierarchyHelper.isWithinOptionalStructure(change.getObjectName()) || change.valueWithinOpt>
