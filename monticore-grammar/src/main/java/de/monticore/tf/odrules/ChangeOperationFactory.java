@@ -103,27 +103,27 @@ public class ChangeOperationFactory {
     if (!attribute.isPresentList()) {
       return printer.prettyprint(attribute.getSingleValue());
     }
-    boolean withinOpt = hierarchyHelper.isWithinOptionalStructure(object.getName());
     return attribute.getList().getVariableInitList().stream()
         .map(printer::prettyprint)
-        .map(value -> getListElementValue(value, withinOpt))
+        .map(this::getListElementValue)
         .collect(Collectors.joining(", ", "Lists.newArrayList(", ")"));
   }
 
   /**
-   * @param value     a printed element of a list value
-   * @param withinOpt whether the object of the attribute is within an optional structure
+   * @param value a printed element of a list value
    */
-  protected String getListElementValue(String value, boolean withinOpt) {
+  protected String getListElementValue(String value) {
     if (Util.isAttributeReference(value)) {
       // reference to an attribute of another object: object.attribute[.member]
       List<String> parts = Splitters.DOT.splitToList(value);
+      String referencedObject = parts.get(0);
       String access = ".get" + StringTransformations.capitalize(parts.get(1)) + "()"
           + (parts.size() == 3 ? "." + parts.get(2) : "");
-      if (withinOpt) {
-        return "m." + parts.get(0) + ".isPresent()?m." + parts.get(0) + ".get()" + access + ":\"undef\"";
+      // the referenced object (not the object of the attribute) decides whether an Optional is accessed
+      if (hierarchyHelper.isWithinOptionalStructure(referencedObject)) {
+        return "m." + referencedObject + ".isPresent()?m." + referencedObject + ".get()" + access + ":\"undef\"";
       }
-      return "m." + parts.get(0) + access;
+      return "m." + referencedObject + access;
     }
     if (value.startsWith("\"$") && value.endsWith("\"")) {
       // variable
@@ -170,10 +170,12 @@ public class ChangeOperationFactory {
     builder.setOldValue(oldValue);
     boolean withinOpt = hierarchyHelper.isWithinOptionalStructure(oldValue);
     boolean withinList = hierarchyHelper.isWithinListStructure(oldValue);
+    boolean oldValueListInOpt = hierarchyHelper.isListWithinOptionalStructure(oldValue);
     builder.setOldValueWithinOpt(withinOpt);
     builder.setOldValueWithinList(withinList);
-    if (withinOpt && withinList && builder.isObjectWithinList()) {
-      // special case for nested optionals inside of lists
+    if (withinOpt && withinList && builder.isObjectWithinList() && !oldValueListInOpt) {
+      // special case for list [[ opt [[ X ]] ]]: get_X() returns List<Optional<T>>
+      // (for opt [[ list [[ X ]] ]], get_X() returns Optional<List<T>>, see getObjectAccess)
       builder.setOldValueGetter("get_" + oldValue + "()");
     } else {
       builder.setOldValueGetter(getObjectAccess(oldValue, withinOpt, withinList));
