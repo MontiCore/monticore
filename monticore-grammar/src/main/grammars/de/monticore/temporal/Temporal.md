@@ -565,6 +565,9 @@ Whitespace is typically ignored between tokens in MontiCore grammars,
 so compact forms such as `12Uhr` may also be accepted,
 depending on the surrounding language configuration.
 
+In expressions, `DETime` takes precedence over SI unit literals and the stream expression `a : b`:
+`12 Uhr` is a time, not 12 with the unit `Uhr`, and `12:30 Uhr` is not `12 : (30 Uhr)`.
+
 ---
 
 ### German Date-Time Values
