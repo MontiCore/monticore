@@ -4,11 +4,17 @@ package de.monticore.tf.odrules;
 import de.monticore.generating.GeneratorSetup;
 import de.monticore.generating.templateengine.GlobalExtensionManagement;
 import de.monticore.generating.templateengine.freemarker.FreeMarkerTemplateEngine;
+import de.monticore.generating.templateengine.reporting.Reporting;
+import de.monticore.generating.templateengine.reporting.commons.ReportManager;
+import de.monticore.generating.templateengine.reporting.reporter.IncGenGradleReporter;
 import de.monticore.io.paths.MCPath;
 import de.monticore.tf.odrulegeneration.ODRuleGenerationMill;
 import de.monticore.tf.odrules._ast.ASTODRule;
 import de.monticore.tf.odrules._parser.ODRulesParser;
+import de.se_rwth.commons.Names;
+import de.se_rwth.commons.logging.Finding;
 import de.se_rwth.commons.logging.Log;
+import de.se_rwth.commons.logging.MCFatalError;
 import org.apache.commons.cli.CommandLine;
 import org.apache.commons.cli.CommandLineParser;
 import org.apache.commons.cli.DefaultParser;
@@ -26,15 +32,20 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
  * Generates transformations from object diagram rules ({@code .mtod} files).
  * <p>
  * Note that this tool must not call System.exit,
- * as it is executed within the Gradle process by MontiTransExec.
+ * as it is executed within the Gradle process by MontiTransExec (see {@link #gradleMain(String[])}).
+ * If a report directory is given, an IncGenGradleCheck report is written for each model
+ * (as done by MontiCore), which enables incremental builds.
  */
 public class ODRulesCLI {
 
@@ -53,6 +64,11 @@ public class ODRulesCLI {
   private static FreeMarkerTemplateEngine sharedTemplateEngine;
 
   /**
+   * Whether the reporting has been initialized, see {@link #initReporting(CommandLine)}
+   */
+  protected boolean reporting = false;
+
+  /**
    * Main method.
    *
    * @param args the CLI arguments
@@ -60,6 +76,24 @@ public class ODRulesCLI {
   public static void main(String[] args) {
     Log.ensureInitialization();
     new ODRulesCLI().run(args);
+  }
+
+  /**
+   * Entry point for Gradle (e.g., the MontiTransExec task).
+   * Does not initialize the log and must not exit the JVM,
+   * but throws an error if the generation failed.
+   *
+   * @param args the CLI arguments
+   */
+  public static void gradleMain(String[] args) {
+    long errorsBefore = Log.getErrorCount();
+    new ODRulesCLI().run(args);
+    if (Log.getErrorCount() > errorsBefore) {
+      throw new MCFatalError(Log.getFindings().stream()
+          .filter(Finding::isError)
+          .map(Finding::toString)
+          .collect(Collectors.joining(System.lineSeparator())));
+    }
   }
 
   protected void run(String[] args) {
@@ -102,9 +136,43 @@ public class ODRulesCLI {
 
     // one setup for all models
     GeneratorSetup setup = createGeneratorSetup(cmd);
-    for (Path model : models) {
-      processModel(model, setup);
+    if (cmd.hasOption("r")) {
+      initReporting(cmd);
     }
+    try {
+      for (Path model : models) {
+        processModel(model, setup);
+      }
+    } finally {
+      // the tool may be executed repeatedly within the same classloader (e.g., by Gradle)
+      Reporting.off();
+      Reporting.clearReportHooks();
+      reporting = false;
+    }
+  }
+
+  /**
+   * Initializes the reporting, which writes an IncGenGradleCheck report for each model
+   * (as done by MontiCore). Paths within the reports are relative to the report base, if given.
+   */
+  protected void initReporting(CommandLine cmd) {
+    String reportDir = Paths.get(cmd.getOptionValue("r")).toAbsolutePath().toString();
+    String outputDir = Paths.get(cmd.getOptionValue("o", DEFAULT_OUTPUT_DIR)).toAbsolutePath().toString();
+    Function<Path, Path> reportPathOutput = Path::toAbsolutePath;
+    if (cmd.hasOption("rb")) {
+      Path base = Paths.get(cmd.getOptionValue("rb")).toAbsolutePath();
+      reportPathOutput = p -> Objects.equals(p.getRoot(), base.getRoot())
+          ? base.relativize(p.toAbsolutePath())
+          : p.toAbsolutePath();
+    }
+    Function<Path, Path> pathOutput = reportPathOutput;
+    Reporting.init(reportDir, modelName -> {
+      ReportManager reports = new ReportManager(outputDir);
+      reports.addReportEventHandler(new IncGenGradleReporter(reportDir, pathOutput, modelName,
+          MODEL_FILE_EXTENSION.substring(1)));
+      return reports;
+    });
+    reporting = true;
   }
 
   /**
@@ -125,10 +193,26 @@ public class ODRulesCLI {
         return false;
       }
 
+      // start reporting on that model
+      String modelName = Names.constructQualifiedName(astRule.get().getPackageList(), deriveRuleName(model));
+      if (reporting) {
+        Reporting.on(modelName);
+        Reporting.reportModelStart(astRule.get(), modelName, "");
+        Reporting.reportParseInputFile(model.toAbsolutePath(), modelName);
+      }
+
       ODRulesMill.scopesGenitorDelegator().createFromAST(astRule.get());
 
       generate(astRule.get(), setup, deriveRuleName(model));
-      return Log.getErrorCount() == errorsBefore;
+      if (Log.getErrorCount() > errorsBefore) {
+        return false;
+      }
+
+      if (reporting) {
+        Reporting.reportModelEnd(modelName, "");
+        Reporting.flush(astRule.get());
+      }
+      return true;
     } finally {
       ODRulesMill.reset();
       ODRuleGenerationMill.reset();
@@ -268,6 +352,22 @@ public class ODRulesCLI {
         .argName("hwcpath")
         .hasArgs()
         .desc("Where handwritten classes are located.")
+        .get());
+
+    // reports for incremental builds
+    options.addOption(Option.builder("r")
+        .longOpt("report")
+        .argName("path")
+        .hasArg()
+        .desc("Writes an IncGenGradleCheck report for each model to the given directory, "
+            + "which enables incremental builds.")
+        .get());
+
+    options.addOption(Option.builder("rb")
+        .longOpt("report_base")
+        .argName("path")
+        .hasArg()
+        .desc("The directory, paths within the reports are relative to.")
         .get());
 
     // help dialog

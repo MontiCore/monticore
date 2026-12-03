@@ -2,7 +2,10 @@
 ${signature("className", "fileExtension", "dstlName", "package", "grammarName", "grammarPackage")}
 package ${package};
 
+import de.se_rwth.commons.Names;
+import de.se_rwth.commons.logging.Finding;
 import de.se_rwth.commons.logging.Log;
+import de.se_rwth.commons.logging.MCFatalError;
 
 import java.io.File;
 import java.io.IOException;
@@ -10,12 +13,17 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
+import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import de.monticore.io.paths.MCPath;
 import de.monticore.generating.GeneratorSetup;
 import de.monticore.generating.templateengine.freemarker.FreeMarkerTemplateEngine;
+import de.monticore.generating.templateengine.reporting.Reporting;
+import de.monticore.generating.templateengine.reporting.commons.ReportManager;
+import de.monticore.generating.templateengine.reporting.reporter.IncGenGradleReporter;
 import de.monticore.tf.odrulegeneration.ODRuleGenerationMill;
 import de.monticore.tf.odrules.ODRuleCodeGenerator;
 import de.monticore.tf.odrules.ODRulesMill;
@@ -61,14 +69,37 @@ public class ${className} {
    */
   private static FreeMarkerTemplateEngine sharedTemplateEngine;
 
+  /**
+   * Whether the reporting has been initialized, see {@link #initReporting(CommandLine)}
+   */
+  protected boolean reporting = false;
+
   public static void main(String[] args) {
     Log.ensureInitialization();
     new ${grammarName}TFGenTool().run(args);
   }
 
   /**
+   * Entry point for Gradle (e.g., the MontiTransExec task).
+   * Does not initialize the log and must not exit the JVM,
+   * but throws an error if the generation failed.
+   */
+  public static void gradleMain(String[] args) {
+    long errorsBefore = Log.getErrorCount();
+    new ${grammarName}TFGenTool().run(args);
+    if (Log.getErrorCount() > errorsBefore) {
+      throw new MCFatalError(Log.getFindings().stream()
+          .filter(Finding::isError)
+          .map(Finding::toString)
+          .collect(Collectors.joining(System.lineSeparator())));
+    }
+  }
+
+  /**
    * Processes the CLI arguments. Note that this method must not call System.exit,
    * as the tool is executed within the Gradle process by MontiTransExec.
+   * If a report directory is given, an IncGenGradleCheck report is written for each rule
+   * (as done by MontiCore), which enables incremental builds.
    */
   protected void run(String[] args){
 
@@ -111,9 +142,43 @@ public class ${className} {
 
     // one setup for all rules
     GeneratorSetup setup = createGeneratorSetup(cmd);
-    for (Path rule : rules) {
-      processRule(rule, setup);
+    if (cmd.hasOption("r")) {
+      initReporting(cmd);
     }
+    try {
+      for (Path rule : rules) {
+        processRule(rule, setup);
+      }
+    } finally {
+      // the tool may be executed repeatedly within the same classloader (e.g., by Gradle)
+      Reporting.off();
+      Reporting.clearReportHooks();
+      reporting = false;
+    }
+  }
+
+  /**
+   * Initializes the reporting, which writes an IncGenGradleCheck report for each rule
+   * (as done by MontiCore). Paths within the reports are relative to the report base, if given.
+   */
+  protected void initReporting(CommandLine cmd) {
+    String reportDir = Paths.get(cmd.getOptionValue("r")).toAbsolutePath().toString();
+    String outputDir = Paths.get(cmd.getOptionValue("o", DEFAULT_OUTPUT_DIR)).toAbsolutePath().toString();
+    Function<Path, Path> reportPathOutput = Path::toAbsolutePath;
+    if (cmd.hasOption("rb")) {
+      Path base = Paths.get(cmd.getOptionValue("rb")).toAbsolutePath();
+      reportPathOutput = p -> Objects.equals(p.getRoot(), base.getRoot())
+          ? base.relativize(p.toAbsolutePath())
+          : p.toAbsolutePath();
+    }
+    Function<Path, Path> pathOutput = reportPathOutput;
+    Reporting.init(reportDir, modelName -> {
+      ReportManager reports = new ReportManager(outputDir);
+      reports.addReportEventHandler(new IncGenGradleReporter(reportDir, pathOutput, modelName,
+          RULE_FILE_EXTENSION.substring(1)));
+      return reports;
+    });
+    reporting = true;
   }
 
   /**
@@ -134,6 +199,15 @@ public class ${className} {
         return false;
       }
 
+      // start reporting on that rule
+      String modelName = Names.constructQualifiedName(rule.get().getTFRule().getPackageList(),
+          rule.get().getTFRule().getName());
+      if (reporting) {
+        Reporting.on(modelName);
+        Reporting.reportModelStart(rule.get(), modelName, "");
+        Reporting.reportParseInputFile(model.toAbsolutePath(), modelName);
+      }
+
       // check CoCos
       checkCoCos(rule.get());
       if (Log.getErrorCount() > errorsBefore) {
@@ -146,7 +220,15 @@ public class ${className} {
       ASTODRule odrule = createODRule(rule.get());
       // generate
       generate(odrule, setup);
-      return Log.getErrorCount() == errorsBefore;
+      if (Log.getErrorCount() > errorsBefore) {
+        return false;
+      }
+
+      if (reporting) {
+        Reporting.reportModelEnd(modelName, "");
+        Reporting.flush(rule.get());
+      }
+      return true;
     } finally {
       ${dstlName}Mill.reset();
       ODRulesMill.reset();
@@ -351,6 +433,22 @@ public class ${className} {
           .argName("hwcpath")
           .hasArgs()
           .desc("Where handwritten classes are located.")
+          .get());
+
+      // reports for incremental builds
+      options.addOption(Option.builder("r")
+          .longOpt("report")
+          .argName("path")
+          .hasArg()
+          .desc("Writes an IncGenGradleCheck report for each rule to the given directory, "
+              + "which enables incremental builds.")
+          .get());
+
+      options.addOption(Option.builder("rb")
+          .longOpt("report_base")
+          .argName("path")
+          .hasArg()
+          .desc("The directory, paths within the reports are relative to.")
           .get());
 
       // help dialog
