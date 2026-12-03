@@ -6,7 +6,9 @@ package de.monticore.temporal.compatibility;
 grammar TemporalsWithTimeTriggerConditions extends de.monticore.temporal.ISOTemporals,
     de.monticore.temporal.DETemporals,
     de.monticore.temporal.EscapedTemporalLiterals,
-    de.monticore.temporal.TimeTriggerConditions {
+    de.monticore.temporal.TimeTriggerConditions,
+    de.monticore.expressions.CommonExpressions {
   Temporal = Instant | Period;
   EscapedTemporals = EscapedTemporalLiteral+;
+  TemporalExpression = Expression;
 }

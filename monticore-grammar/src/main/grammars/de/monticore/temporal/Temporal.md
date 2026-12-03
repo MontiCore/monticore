@@ -623,6 +623,9 @@ Known incompatibilities:
 - Two escaped literals in one input fail in every combination, e.g. `d"12:00Z" < d"13:00Z"`:
   the text from the closing `"` of the first literal to the opening `"` of the second one is lexed as a `String` of `MCCommonLiterals`.
   Use at most one escaped literal per parsed input.
+- German times without minutes fail in expressions of grammars that also extend `SIUnitLiterals`, e.g. `x < 12 Uhr`:
+  `SIUnitLiteral` has a higher priority among the literals, takes `Uhr` as the name of a unit, and then rejects it.
+  Write the minutes (`x < 12:00 Uhr`) or use an escaped literal (`x < d"12 Uhr"`).
 
 All other combinations parse every input in every context.
 

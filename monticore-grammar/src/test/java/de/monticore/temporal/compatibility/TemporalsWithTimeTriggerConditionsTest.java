@@ -40,7 +40,8 @@ public class TemporalsWithTimeTriggerConditionsTest extends AbstractTemporalComp
 
   @Override
   protected Optional<ParseFunction<ASTNode>> expressionParser() {
-    return Optional.empty();
+    return Optional.of(input -> parser.parse_StringTemporalExpression(input)
+        .map(ast -> ast.getExpression()));
   }
 
   @Override
