@@ -21,7 +21,8 @@ component grammar DETemporals extends de.monticore.temporal.TemporalBasis {
   DEAlphanumericDate implements DEDate, Literal =
     (daySource:Digits ".")? monthSource:DEMonth yearSource:Digits;
 
-  /* <110> as ISOInstant; precedes SIUnitLiteral <10>, which would read "12 Uhr" as 12 with unit Uhr */
+  /* <110> as ISOInstant: before SIUnitLiteral <10>,
+     which would read "12 Uhr" as 12 with the unit Uhr */
   DETime implements Time, DEInstant, Literal <110> =
     hourSource:Digits (":" minuteSource:Digits)? (":" secondSource:Digits)? "Uhr";
 
