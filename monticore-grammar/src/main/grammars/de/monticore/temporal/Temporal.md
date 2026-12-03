@@ -602,8 +602,10 @@ Together, these grammars allow MontiCore language developers to reuse standardiz
 
 ## Compatibility with Other Grammars
 
-The temporal grammars are tested in combination with every grammar of `monticore-grammar` that introduces terminals of its own.
-For each such grammar `X`, the test grammar `TemporalsWith<X>` extends `ISOTemporals`, `DETemporals`, `EscapedTemporalLiterals`, and `X`
+The temporal grammars are tested in combination with every grammar
+of `monticore-grammar` that introduces terminals of its own.
+For each such grammar `X`, the test grammar `TemporalsWith<X>`
+extends `ISOTemporals`, `DETemporals`, `EscapedTemporalLiterals`, and `X`
 (grammars with expressions also extend `CommonExpressions`).
 `AbstractTemporalCompatibilityTest` checks each combination in four contexts:
 
@@ -617,15 +619,23 @@ For each such grammar `X`, the test grammar `TemporalsWith<X>` extends `ISOTempo
 Known incompatibilities:
 
 - `MCJavaLiterals` cannot be combined with `ISOTemporals`:
-  the parser production `enum Sign` of `ISOTemporals` replaces the lexical fragment `Sign` of `MCJavaLiterals`,
+  the parser production `enum Sign` of `ISOTemporals`
+  replaces the lexical fragment `Sign` of `MCJavaLiterals`,
   so the generated lexer refers to an undefined rule.
-  Hence the combination is not generated; its test grammar is kept in the test resources.
-- Two escaped literals in one input fail in every combination, e.g. `d"12:00Z" < d"13:00Z"`:
-  the text from the closing `"` of the first literal to the opening `"` of the second one is lexed as a `String` of `MCCommonLiterals`.
+  Hence the combination is not generated;
+  its test grammar is kept in the test resources.
+- Two escaped literals in one input fail in every combination,
+  e.g. `d"12:00Z" < d"13:00Z"`:
+  the text from the closing `"` of the first literal
+  to the opening `"` of the second one
+  is lexed as a `String` of `MCCommonLiterals`.
   Use at most one escaped literal per parsed input.
-- German times fail in expressions of grammars that also extend `SIUnitLiterals`, e.g. `x < 12 Uhr`:
-  `SIUnitLiteral` has a higher priority among the literals, takes `Uhr` as the name of a unit, and then rejects it.
-  With `StreamExpressions`, this also affects times with minutes, since `12:30 Uhr` can be read as `12 : (30 Uhr)`.
+- German times fail in expressions of grammars
+  that also extend `SIUnitLiterals`, e.g. `x < 12 Uhr`:
+  `SIUnitLiteral` has a higher priority among the literals,
+  takes `Uhr` as the name of a unit, and then rejects it.
+  With `StreamExpressions`, this also affects times with minutes,
+  since `12:30 Uhr` can be read as `12 : (30 Uhr)`.
   Use an escaped literal instead (`x < d"12:30 Uhr"`).
 
 All other combinations parse every input in every context.
