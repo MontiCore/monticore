@@ -33,14 +33,30 @@ import static org.junit.jupiter.api.Assertions.*;
 @Execution(ExecutionMode.SAME_THREAD)
 public class MontiTransExecTest {
 
-  /** A TFGenTool mimicking the CLI of the generated TFGenTools. */
+  /**
+   * A TFGenTool mimicking the generated TFGenTools: It is invoked via gradleMain and writes
+   * an IncGenGradleCheck report for each model (cf. IncGenGradleReporter).
+   * Handwritten code is looked up as {@code <Model>Hand.java}.
+   */
   static final String FAKE_TOOL = """
       import java.nio.file.*;
+      import java.security.MessageDigest;
+      import java.util.*;
 
       public class FakeTFGen {
-        public static void main(String[] args) throws Exception {
-          Path model = Paths.get(args[1]);
-          Path out = Paths.get(args[3]);
+        public static void gradleMain(String[] args) throws Exception {
+          Map<String, List<String>> options = new HashMap<>();
+          List<String> current = null;
+          for (String arg : args) {
+            if (arg.startsWith("-")) {
+              current = options.computeIfAbsent(arg, k -> new ArrayList<>());
+            } else {
+              current.add(arg);
+            }
+          }
+          Path model = Paths.get(options.get("-i").get(0));
+          Path out = Paths.get(options.get("-o").get(0));
+          Path base = Paths.get(options.get("-rb").get(0));
           String name = model.getFileName().toString().replace(".mtr", "");
           String content = Files.readString(model);
           if (content.contains("THROW")) {
@@ -53,8 +69,31 @@ public class MontiTransExecTest {
           System.out.println("FAKEGEN " + name);
           Path pkg = out.resolve("gen").resolve(name.toLowerCase());
           Files.createDirectories(pkg);
-          Files.writeString(pkg.resolve(name + ".java"), content);
-          Files.writeString(pkg.resolve(name + "Helper.java"), content);
+          List<Path> outputs = List.of(pkg.resolve(name + ".java"), pkg.resolve(name + "Helper.java"));
+          for (Path output : outputs) {
+            Files.writeString(output, content);
+          }
+
+          List<String> report = new ArrayList<>();
+          String md5 = HexFormat.of().formatHex(MessageDigest.getInstance("MD5").digest(Files.readAllBytes(model)));
+          report.add("input:" + relative(base, model) + " " + md5);
+          for (String hwc : options.getOrDefault("-hwc", List.of())) {
+            Path hw = Paths.get(hwc).resolve(name + "Hand.java");
+            report.add((Files.exists(hw) ? "hwc:" : "gen:") + relative(base, hw));
+          }
+          for (Path output : outputs) {
+            report.add("out:" + relative(base, output));
+          }
+          // as done by MontiCore, the report is named after the qualified name of the model
+          Path reportFile = Paths.get(options.get("-r").get(0))
+              .resolve("gen." + name.toLowerCase())
+              .resolve("IncGenGradleCheck.txt");
+          Files.createDirectories(reportFile.getParent());
+          Files.write(reportFile, report);
+        }
+
+        static String relative(Path base, Path p) {
+          return base.toAbsolutePath().relativize(p.toAbsolutePath()).toString().replace('\\\\', '/');
         }
       }
       """;
@@ -155,21 +194,20 @@ public class MontiTransExecTest {
     assertEquals(List.of("C"), generated(result));
     assertGenerated("A", "B", "C");
 
-    // a removed model: nothing is generated, its outputs are kept (known issue)
+    // a removed model: nothing is generated, its outputs are removed
     Files.delete(modelsDir.toPath().resolve("sub/B.mtr"));
     result = run();
     assertEquals(SUCCESS, result.task(":generateTR").getOutcome());
     assertEquals(List.of(), generated(result));
-    assertGenerated("A", "B", "C");
+    assertGenerated("A", "C");
 
-    // a renamed model: only the new name is generated
+    // a renamed model: only the new name is generated, the outputs of the old name are removed
     Files.move(modelsDir.toPath().resolve("C.mtr"), modelsDir.toPath().resolve("D.mtr"));
     result = run();
     assertEquals(List.of("D"), generated(result));
-    assertGenerated("A", "B", "C", "D");
+    assertGenerated("A", "D");
 
-    // a deleted output: non-incremental, Gradle removes the previous outputs
-    // (including those of removed models) and everything is regenerated
+    // a deleted output: non-incremental, everything is regenerated
     Files.delete(genDir.toPath().resolve("a/A.java"));
     result = run();
     assertEquals(List.of("A", "D"), generated(result));
@@ -185,6 +223,34 @@ public class MontiTransExecTest {
     FileUtils.deleteDirectory(modelsDir);
     run();
     assertGenerated();
+  }
+
+  @Test
+  void testHandwrittenCode() throws IOException {
+    writeBuildFile("  models.from(fileTree('models') { include '**/*.mtr' })\n"
+        + "  handWrittenCodeDir.from(file('hwc'))");
+    write("models/A.mtr", "a");
+    write("models/B.mtr", "b");
+    write("hwc/Unrelated.java", "");
+
+    BuildResult result = run();
+    assertEquals(List.of("A", "B"), generated(result));
+
+    // an unrelated handwritten file: no model is affected
+    write("hwc/Other.java", "");
+    result = run();
+    assertEquals(SUCCESS, result.task(":generateTR").getOutcome());
+    assertEquals(List.of(), generated(result));
+
+    // added handwritten code of a model: only it is regenerated
+    write("hwc/AHand.java", "");
+    result = run();
+    assertEquals(List.of("A"), generated(result));
+
+    // removed handwritten code of a model: only it is regenerated
+    Files.delete(projectDir.toPath().resolve("hwc/AHand.java"));
+    result = run();
+    assertEquals(List.of("A"), generated(result));
   }
 
   @Test
@@ -212,7 +278,6 @@ public class MontiTransExecTest {
     write("models/A.mtr", "THROW");
 
     BuildResult result = runner().buildAndFail();
-    assertTrue(result.getOutput().contains("The TFGenTool failed for"), result.getOutput());
     assertTrue(result.getOutput().contains("Invalid model A"), result.getOutput());
   }
 
@@ -223,6 +288,7 @@ public class MontiTransExecTest {
 
     BuildResult result = runner().buildAndFail();
     assertTrue(result.getOutput().contains("The TFGenTool reported errors for"), result.getOutput());
+    assertTrue(result.getOutput().contains("0xFAKE Invalid model A"), result.getOutput());
 
     // the task is not up-to-date after a failure
     result = runner().buildAndFail();
@@ -252,7 +318,8 @@ public class MontiTransExecTest {
   /** @return the models, for which the fake TFGenTool has been invoked */
   static List<String> generated(BuildResult result) {
     List<String> models = new ArrayList<>();
-    Matcher m = Pattern.compile("^FAKEGEN (\\w+)", Pattern.MULTILINE).matcher(result.getOutput());
+    // the output of the tool may be prefixed, e.g., by the name of the model
+    Matcher m = Pattern.compile("FAKEGEN (\\w+)").matcher(result.getOutput());
     while (m.find()) {
       models.add(m.group(1));
     }
