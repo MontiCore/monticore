@@ -21,6 +21,7 @@ import java.util.stream.Stream;
 /**
  * A German time such as 12 Uhr and an SI unit literal such as 12 s have the same shape:
  * a number followed by a word. In expressions, both are alternatives of Literal.
+ * With the stream expression "a : b", 12:30 Uhr could also be read as 12 : (30 Uhr).
  */
 @TestWithMCLanguage(TemporalsWithSIUnitsTestMill.class)
 public class TemporalsWithSIUnitsTest {

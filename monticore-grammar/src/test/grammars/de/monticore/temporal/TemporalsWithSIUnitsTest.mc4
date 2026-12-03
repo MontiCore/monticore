@@ -4,11 +4,13 @@ package de.monticore.temporal;
 /**
  * Combines the temporal grammars with SI unit literals in expressions.
  * Both define literals of the form "number word", e.g. 12 Uhr and 12 s.
+ * StreamExpressions adds the expression "a : b", so 12:30 Uhr can also be read as 12 : (30 Uhr).
  */
 grammar TemporalsWithSIUnitsTest extends de.monticore.temporal.DETemporals,
                                          de.monticore.temporal.ISOTemporals,
                                          de.monticore.siunit.SIUnitLiterals,
-                                         de.monticore.expressions.CommonExpressions {
+                                         de.monticore.expressions.CommonExpressions,
+                                         de.monticore.expressions.StreamExpressions {
 
   TemporalExpression = Expression;
 
