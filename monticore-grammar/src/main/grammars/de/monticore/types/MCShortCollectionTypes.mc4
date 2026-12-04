@@ -4,7 +4,7 @@ package de.monticore.types;
 import de.monticore.types.*;
 
 /**
- * This grammar introduces a short notation for optional types:
+ * This grammar introduces short notations for collection types:
  *
  *   T?   which is equivalent to   Optional<T>
  *
@@ -31,7 +31,7 @@ import de.monticore.types.*;
  *
  */
 
-component grammar MCOptionalTypes
+component grammar MCShortCollectionTypes
           extends MCCollectionTypes {
 
   /** ASTMCShortOptionalType represents the optional type T?,

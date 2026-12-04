@@ -1,22 +1,22 @@
 /* (c) https://github.com/MontiCore/monticore */
-package de.monticore.types.mcoptionaltypes.types3;
+package de.monticore.types.mcshortcollectiontypes.types3;
 
 import de.monticore.types.mcarraytypes.types3.MCArrayTypesTypeVisitor;
 import de.monticore.types.mcbasictypes.types3.MCBasicTypesTypeVisitor;
 import de.monticore.types.mccollectiontypes.types3.MCCollectionTypesTypeVisitor;
-import de.monticore.types.mcoptionaltypestest.MCOptionalTypesTestMill;
-import de.monticore.types.mcoptionaltypestest._visitor.MCOptionalTypesTestTraverser;
+import de.monticore.types.mcshortcollectiontypestest.MCShortCollectionTypesTestMill;
+import de.monticore.types.mcshortcollectiontypestest._visitor.MCShortCollectionTypesTestTraverser;
 import de.monticore.types.mcstructuraltypes.types3.MCStructuralTypesTypeVisitor;
 import de.monticore.types3.Type4Ast;
 import de.monticore.types3.generics.context.InferenceContext4Ast;
 import de.monticore.types3.util.MapBasedTypeCheck3;
 import de.monticore.visitor.ITraverser;
 
-public class MCOptionalTypesTestTypeCheck3 extends MapBasedTypeCheck3 {
+public class MCShortCollectionTypesTestTypeCheck3 extends MapBasedTypeCheck3 {
 
   public static void init() {
-    MCOptionalTypesTestTraverser traverser =
-        MCOptionalTypesTestMill.inheritanceTraverser();
+    MCShortCollectionTypesTestTraverser traverser =
+        MCShortCollectionTypesTestMill.inheritanceTraverser();
     Type4Ast type4Ast = new Type4Ast();
 
     MCBasicTypesTypeVisitor visMCBasicTypes = new MCBasicTypesTypeVisitor();
@@ -37,15 +37,15 @@ public class MCOptionalTypesTestTypeCheck3 extends MapBasedTypeCheck3 {
     visMCStructuralTypes.setType4Ast(type4Ast);
     traverser.add4MCStructuralTypes(visMCStructuralTypes);
 
-    MCOptionalTypesTypeVisitor visMCOptionalTypes =
-        new MCOptionalTypesTypeVisitor();
-    visMCOptionalTypes.setType4Ast(type4Ast);
-    traverser.add4MCOptionalTypes(visMCOptionalTypes);
+    MCShortCollectionTypesTypeVisitor visMCShortCollectionTypes =
+        new MCShortCollectionTypesTypeVisitor();
+    visMCShortCollectionTypes.setType4Ast(type4Ast);
+    traverser.add4MCShortCollectionTypes(visMCShortCollectionTypes);
 
-    new MCOptionalTypesTestTypeCheck3(traverser, type4Ast).setThisAsDelegate();
+    new MCShortCollectionTypesTestTypeCheck3(traverser, type4Ast).setThisAsDelegate();
   }
 
-  protected MCOptionalTypesTestTypeCheck3(
+  protected MCShortCollectionTypesTestTypeCheck3(
       ITraverser typeTraverser, Type4Ast type4Ast) {
     super(typeTraverser, type4Ast, new InferenceContext4Ast());
   }

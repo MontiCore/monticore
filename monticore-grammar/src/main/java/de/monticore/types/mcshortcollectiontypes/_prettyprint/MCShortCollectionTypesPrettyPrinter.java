@@ -1,15 +1,15 @@
 /* (c) https://github.com/MontiCore/monticore */
-package de.monticore.types.mcoptionaltypes._prettyprint;
+package de.monticore.types.mcshortcollectiontypes._prettyprint;
 
 import de.monticore.prettyprint.CommentPrettyPrinter;
 import de.monticore.prettyprint.IndentPrinter;
-import de.monticore.types.mcoptionaltypes._ast.ASTMCShortOptionalType;
+import de.monticore.types.mcshortcollectiontypes._ast.ASTMCShortOptionalType;
 
-public class MCOptionalTypesPrettyPrinter
-    extends MCOptionalTypesPrettyPrinterTOP {
+public class MCShortCollectionTypesPrettyPrinter
+    extends MCShortCollectionTypesPrettyPrinterTOP {
 
-  public MCOptionalTypesPrettyPrinter(IndentPrinter printer,
-      boolean printComments) {
+  public MCShortCollectionTypesPrettyPrinter(IndentPrinter printer,
+                                             boolean printComments) {
     super(printer, printComments);
   }
 

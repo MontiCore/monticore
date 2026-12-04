@@ -146,7 +146,7 @@ def grammarDependencies = ext {
   MCExceptionStatements = ["MCCommonStatements"]
   MCFunctionTypes = ["MCBasicTypes"]
   MCStructuralTypes = ["MCBasicTypes"]
-  MCOptionalTypes = ["MCCollectionTypes"]
+  MCShortCollectionTypes = ["MCCollectionTypes"]
   OOSymbols = ["BasicSymbols"]
   TFCommons = ["TFBasisExts"]
   MCJavaLiterals = ["MCCommonLiterals"]
@@ -377,7 +377,7 @@ checkArtifactsUglyExpressions.dependsOn(checkArtifactsMCBasicTypes)
 
 checkArtifactsMCStructuralTypes.dependsOn(checkArtifactsMCBasicTypes)
 
-checkArtifactsMCOptionalTypes.dependsOn(checkArtifactsMCCollectionTypes)
+checkArtifactsMCShortCollectionTypes.dependsOn(checkArtifactsMCCollectionTypes)
 
 ///////////// dependencies between show artifacts tasks ///////////////////////
 
@@ -516,7 +516,7 @@ showArtifactsUglyExpressions.dependsOn(showArtifactsMCBasicTypes)
 
 showArtifactsMCStructuralTypes.dependsOn(showArtifactsMCBasicTypes)
 
-showArtifactsMCOptionalTypes.dependsOn(showArtifactsMCCollectionTypes)
+showArtifactsMCShortCollectionTypes.dependsOn(showArtifactsMCCollectionTypes)
 
 ///////////// MLC tasks - End ///////////////////////
 

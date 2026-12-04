@@ -2,8 +2,8 @@
 
 package de.monticore.types;
 
-grammar MCOptionalTypesTest extends
-  de.monticore.types.MCOptionalTypes,
+grammar MCShortCollectionTypesTest extends
+  de.monticore.types.MCShortCollectionTypes,
   de.monticore.types.MCArrayTypes,
   de.monticore.types.MCStructuralTypes,
   de.monticore.symbols.BasicSymbols {
