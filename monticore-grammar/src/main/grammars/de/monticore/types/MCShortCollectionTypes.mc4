@@ -42,26 +42,22 @@ component grammar MCShortCollectionTypes
 
   /** ASTMCShortOptionalType represents the optional type T?,
    * which is the short notation of Optional<T>.
-   * (The name MCOptionalType is already used for Optional<T>
-   *  in MCCollectionTypes and would override that production.)
    *
    * Example:
    * Person? p = Optional.empty();
    */
-  MCShortOptionalType implements MCType <170> =
-    MCType "?"
+  MCShortOptionalType extends MCOptionalType <170> =
+    MCTypeArgument "?"
   ;
 
   /** ASTMCShortListType represents the list type T*,
    * which is the short notation of List<T>.
-   * (The name MCListType is already used for List<T>
-   *  in MCCollectionTypes and would override that production.)
    *
    * Example:
    * Person* ps = [];
    */
-  MCShortListType implements MCType <170> =
-    MCType "*"
+  MCShortListType extends MCListType <170> =
+    MCTypeArgument "*"
   ;
 
 }
