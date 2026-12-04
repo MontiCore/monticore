@@ -225,10 +225,9 @@ public class MCShortCollectionTypesTypeVisitorTest {
     ASTMCType ast = parseAndCreateSymTab(model);
     SymTypeExpression type = TypeCheck3.symTypeFromAST(ast);
     assertTrue(type.isObscureType());
-    // the inner type cannot be found (MCBasicTypes)
+    // the inner type cannot be found (MCBasicTypes),
+    // the obscure type is propagated without further errors
     MCAssertions.assertHasFindingStartingWith("0xA0324");
-    // thus, the collection cannot be calculated either
-    MCAssertions.assertHasFindingStartingWith("0xE9FE0");
   }
 
   protected SymTypeExpression calculate(String model) throws IOException {

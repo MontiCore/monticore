@@ -7,22 +7,28 @@ import de.monticore.types.*;
  * This grammar introduces short notations for collection types:
  *
  *   T?   which is equivalent to   Optional<T>
+ *   T*   which is equivalent to   List<T>
  *
  * Examples:
  *   Person?        Optional<Person>
  *   List<int>?     Optional<List<int>>
  *   int[]?         Optional<int[]>
+ *   Person*        List<Person>
+ *   Person?*       List<Optional<Person>>
+ *   Person*?       Optional<List<Person>>
  *
- * The short notation is kept in a separate grammar (instead of
- * MCCollectionTypes), s.t. languages explicitly opt into this notation.
- * It can be combined with other uses of "?", e.g.,
+ * The short notations are kept in a separate grammar (instead of
+ * MCCollectionTypes), s.t. languages explicitly opt into them.
+ * "?" can be combined with other uses of "?", e.g.,
  * the conditional expression "c ? a : b" (CommonExpressions),
  * the operators of OptionalOperators (e.g., "?:", "?==", "?<"),
  * and wildcard type arguments "? extends T" (MCFullGenericTypes).
+ * "*" can be combined with other uses of "*", e.g.,
+ * the multiplication "a * b" (CommonExpressions).
  *
- * The grammar extends MCCollectionTypes, as T? is semantically
- * identical to Optional<T> and both notations should be usable
- * side by side.
+ * The grammar extends MCCollectionTypes, as the short notations are
+ * semantically identical to the long notations and both notations
+ * should be usable side by side.
  *
  * This grammar is part of a hierarchy of types, which can be found
  * under
@@ -44,6 +50,18 @@ component grammar MCShortCollectionTypes
    */
   MCShortOptionalType implements MCType <170> =
     MCType "?"
+  ;
+
+  /** ASTMCShortListType represents the list type T*,
+   * which is the short notation of List<T>.
+   * (The name MCListType is already used for List<T>
+   *  in MCCollectionTypes and would override that production.)
+   *
+   * Example:
+   * Person* ps = [];
+   */
+  MCShortListType implements MCType <170> =
+    MCType "*"
   ;
 
 }
