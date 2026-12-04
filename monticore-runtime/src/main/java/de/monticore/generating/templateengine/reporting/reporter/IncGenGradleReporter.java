@@ -63,7 +63,7 @@ public class IncGenGradleReporter extends IncGenReporter {
       } else {
         checkSum = GEN_ERROR;
       }
-      writeLine(fileExtension + ":" + printPath(inputFile) + " " + checkSum);
+      writeLine("input:" + printPath(inputFile) + " " + checkSum);
       for (Path s : modelFiles) {
         //only local files are important
         if (!s.toAbsolutePath().toString().contains(".jar" + File.separator)) {
@@ -73,7 +73,7 @@ public class IncGenGradleReporter extends IncGenReporter {
           } else {
             checkSum = MISSING;
           }
-          writeLine(fileExtension + ":" + printPath(s) + " " + checkSum);
+          writeLine("input:" + printPath(s) + " " + checkSum);
         }
       }
     }
