@@ -8,6 +8,7 @@ import de.monticore.symbols.compsymbols._ast.ASTSubcomponentArgument;
 import de.monticore.symbols.compsymbols._symboltable.ComponentTypeSymbol;
 import de.se_rwth.commons.logging.Log;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -25,7 +26,7 @@ public abstract class CompKindExpression {
   protected final ComponentTypeSymbol component;
   protected LinkedHashMap<VariableSymbol, ASTSubcomponentArgument> parameterBindings;
   protected List<ASTSubcomponentArgument> arguments;
-  protected Optional<ASTNode> sourceNode;
+  protected WeakReference<ASTNode> sourceNode = new WeakReference<>(null);
 
   /**
    * @return a {@code List} of the configuration arguments of this component.
@@ -137,14 +138,14 @@ public abstract class CompKindExpression {
   }
 
   /**
-   * The ast node on which this CompKindExpression is based, if present.
+   * The AST node on which this CompKindExpression is based, if still available.
    * <p>
    * This is ONLY meant to be used to create better log messages!
-   * As CompKindExpressions are moved around, cloned, and modified, it cannot be
-   * assumed that the reference to the AST node holds reliable.
+   * The source is held weakly so a cached expression does not keep its source
+   * node alive.
    */
   public Optional<ASTNode> getSourceNode() {
-    return this.sourceNode;
+    return Optional.ofNullable(this.sourceNode.get());
   }
 
   /**
@@ -152,13 +153,12 @@ public abstract class CompKindExpression {
    * @see CompKindExpression#getSourceNode
    */
   public void setSourceNode(ASTNode sourceNode) {
-    Preconditions.checkNotNull(sourceNode);
-    this.sourceNode = Optional.of(sourceNode);
+    this.sourceNode = new WeakReference<>(Preconditions.checkNotNull(sourceNode));
   }
 
   /** @see CompKindExpression#getSourceNode */
   public void setSourceNodeAbsent() {
-    this.sourceNode = Optional.empty();
+    this.sourceNode.clear();
   }
 
   protected CompKindExpression(ComponentTypeSymbol component) {
@@ -166,7 +166,6 @@ public abstract class CompKindExpression {
     this.component = component;
     this.arguments = new ArrayList<>();
     this.parameterBindings = new LinkedHashMap<>();
-    this.sourceNode = Optional.empty();
   }
 
   public ComponentTypeSymbol getTypeInfo() {
