@@ -1,0 +1,12 @@
+/* (c) https://github.com/MontiCore/monticore */
+
+package de.monticore.types;
+
+grammar MCShortCollectionTypesTest extends
+  de.monticore.types.MCShortCollectionTypes,
+  de.monticore.types.MCArrayTypes,
+  de.monticore.types.MCStructuralTypes,
+  de.monticore.symbols.BasicSymbols {
+
+  start MCType;
+}
