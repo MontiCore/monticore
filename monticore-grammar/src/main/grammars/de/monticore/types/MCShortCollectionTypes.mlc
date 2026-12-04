@@ -1,21 +1,21 @@
 package de.monticore.types;
 
-mlc MCOptionalTypes {
+mlc MCShortCollectionTypes {
 
   //export the grammar
   export "$projectDir/src/main/grammars" {
-    include "de/monticore/types/MCOptionalTypes.mc4";
+    include "de/monticore/types/MCShortCollectionTypes.mc4";
   }
 
   //export handwritten code
   export "$projectDir/src/main/java" {
-    include "de/monticore/types/mcoptionaltypes/**.java";
-    include "de/monticore/types/MCOptionalTypes**.java";
+    include "de/monticore/types/mcshortcollectiontypes/**.java";
+    include "de/monticore/types/MCShortCollectionTypes**.java";
   }
 
   // export all Java files generated from the grammar
   export "$projectDir/target/generated-sources/monticore/sourcecode" {
-    include "de/monticore/types/mcoptionaltypes/**.java";
+    include "de/monticore/types/mcshortcollectiontypes/**.java";
   }
 
   promote {

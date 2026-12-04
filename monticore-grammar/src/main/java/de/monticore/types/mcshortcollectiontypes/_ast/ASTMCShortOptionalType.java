@@ -1,5 +1,5 @@
 /* (c) https://github.com/MontiCore/monticore */
-package de.monticore.types.mcoptionaltypes._ast;
+package de.monticore.types.mcshortcollectiontypes._ast;
 
 import de.monticore.symboltable.ISymbol;
 

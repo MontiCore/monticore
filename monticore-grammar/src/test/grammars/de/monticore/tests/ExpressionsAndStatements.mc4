@@ -31,7 +31,7 @@ grammar ExpressionsAndStatements
             MCBasicTypes,
             MCFullGenericTypes,
             MCFunctionTypes,
-            MCOptionalTypes,
+            MCShortCollectionTypes,
             MCStructuralTypes,
             RegExType,
             SIUnitTypes4Computing,
