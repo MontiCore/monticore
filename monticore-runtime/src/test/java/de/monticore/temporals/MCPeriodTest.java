@@ -29,7 +29,6 @@ public class MCPeriodTest extends AbstractMCTest {
       new MCPeriod(Period.ofMonths(1), Duration.ZERO);
   protected final static MCPeriod oneDay = new MCPeriod(Period.ofDays(1), Duration.ZERO);
   protected final static MCPeriod oneHourMC = new MCPeriod(Period.ZERO, oneHour);
-  protected final static MCPeriod oneSecondMC = new MCPeriod(Period.ZERO, Duration.ofSeconds(1));
   protected final static MCPeriod shortMonth =
       new MCPeriod(Period.ofDays(28), Duration.ZERO);
   protected final static MCPeriod longMonth =

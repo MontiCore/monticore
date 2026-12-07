@@ -311,14 +311,14 @@ public class MCPeriod implements TemporalAmount {
     return (int) this.duration.toMinutes();
   }
 
-  /** @return The second" component of this {@link MCPeriod} */
+  /** @return The "second" component of this {@link MCPeriod} */
   public int getSeconds() {
     return (int) this.duration.getSeconds();
   }
 
   /** @return The nanosecond component of this {@link MCPeriod} */
   public int getNanos() {
-    return (int) this.duration.getNano();
+    return this.duration.getNano();
   }
 
   @Override
