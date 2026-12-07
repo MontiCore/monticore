@@ -174,6 +174,9 @@ public class MillDecorator extends AbstractCreator<List<ASTCDPackage>, ASTCDClas
         visitorService.getTraverserFullName(), SINGLE_STEP_TRAVERSER, visitorService.getTraverserInterfaceFullName());
     millClass.addAllCDMembers(traverserSingleStepMethods);
 
+    // decorate for Symbols2Json
+    millClass.addAllCDMembers(getSymbols2JsonMethods());
+
     // decorate for global scope
     //globalScope
     String globalScopeAttributeName = StringTransformations.uncapitalize(symbolTableService.getGlobalScopeSimpleName());
@@ -699,6 +702,39 @@ public class MillDecorator extends AbstractCreator<List<ASTCDPackage>, ASTCDClas
     attributeMethods.add(protectedMethod);
 
     return attributeMethods;
+  }
+
+  /**
+   * Creates the static method symbols2Json
+   * and its protected internal counterpart.
+   * If a sub language mill is initialized,
+   * the internal method is overridden ({@link MillForSuperDecorator}),
+   * such that the returned Symbols2Json
+   * (de)serializes the symbol tables of the sub language.
+   */
+  protected List<ASTCDMethod> getSymbols2JsonMethods() {
+    ASTMCType returnType = getMCTypeFacade().createQualifiedType(symbolTableService.getSymbols2JsonFullName());
+
+    ASTCDMethod staticMethod = getCDMethodFacade().createMethod(PUBLIC_STATIC.build(), returnType, SYMBOLS2JSON);
+    this.replaceTemplate(EMPTY_BODY, staticMethod, new TemplateHookPoint("mill.BuilderMethod", SYMBOLS2JSON));
+    this.replaceTemplate(JAVADOC, staticMethod, JavaDoc.of(
+            "For (de)serializing the symbol tables of the initialized language."
+        ).block("return", "a new Symbols2Json for the initialized language")
+        .asHP()
+    );
+
+    ASTCDMethod protectedMethod = getCDMethodFacade().createMethod(
+        PROTECTED.build(),
+        returnType.deepClone(),
+        "_" + SYMBOLS2JSON
+    );
+    this.replaceTemplate(EMPTY_BODY, protectedMethod, new StringHookPoint(
+        "return new " + symbolTableService.getSymbols2JsonFullName() + "();"
+    ));
+    // the only intended use of the deprecated default constructor
+    this.replaceTemplate(ANNOTATIONS, protectedMethod, new StringHookPoint("@SuppressWarnings(\"deprecation\")"));
+
+    return Lists.newArrayList(staticMethod, protectedMethod);
   }
 
   protected ASTCDMethod addGetMillStateMethod(List<DiagramSymbol> superSymbolList) {

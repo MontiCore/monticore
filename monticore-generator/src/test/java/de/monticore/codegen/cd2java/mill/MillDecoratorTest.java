@@ -641,6 +641,30 @@ public class MillDecoratorTest extends DecoratorTestCase {
   }
 
   @Test
+  public void testSymbols2JsonMethod() {
+    ASTCDMethod method = getMethodBy("symbols2Json", millClass);
+    assertTrue(method.isEmptyCDParameters());
+    assertTrue(method.getMCReturnType().isPresentMCType());
+    assertDeepEquals("de.monticore.codegen.symboltable.automaton._symboltable.AutomatonSymbols2Json",
+        method.getMCReturnType().getMCType());
+    assertTrue(PUBLIC_STATIC.build().deepEquals(method.getModifier()));
+
+    assertTrue(Log.getFindings().isEmpty());
+  }
+
+  @Test
+  public void testProtectedSymbols2JsonMethod() {
+    ASTCDMethod method = getMethodBy("_symbols2Json", millClass);
+    assertTrue(method.isEmptyCDParameters());
+    assertTrue(method.getMCReturnType().isPresentMCType());
+    assertDeepEquals("de.monticore.codegen.symboltable.automaton._symboltable.AutomatonSymbols2Json",
+        method.getMCReturnType().getMCType());
+    assertTrue(PROTECTED.build().deepEquals(method.getModifier()));
+
+    assertTrue(Log.getFindings().isEmpty());
+  }
+
+  @Test
   public void testAutomatonScopeBuilderMethod() {
     ASTCDMethod fooBarBuilder = getMethodBy("_scope", millClass);
     //test Method Name

@@ -19,6 +19,8 @@ public class MillConstants {
 
   public static final String AUXILIARY_PACKAGE = "_auxiliary";
 
+  public static final String SYMBOLS2JSON = "symbols2Json";
+
   private MillConstants() {
   }
 }
