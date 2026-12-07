@@ -1,0 +1,106 @@
+From 28af87b429159a8d051f21e79893c842008a13b2 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Alex=20L=C3=BCpges?= <luepges@se-rwth.de>
+Date: Mon, 7 Dec 2026 12:30:41 +0100
+Subject: [PATCH] Complete CD-STC of super grammars
+
+
+diff --git a/monticore-generator/src/main/java/de/monticore/MontiCoreScript.java b/monticore-generator/src/main/java/de/monticore/MontiCoreScript.java
+index 9cf0d4954..22a600846 100644
+--- a/monticore-generator/src/main/java/de/monticore/MontiCoreScript.java
++++ b/monticore-generator/src/main/java/de/monticore/MontiCoreScript.java
+@@ -4,6 +4,7 @@ package de.monticore;
+ 
+ import com.google.common.base.Preconditions;
+ import com.google.common.collect.ImmutableMap;
++import com.google.common.collect.Iterables;
+ import com.google.common.collect.Lists;
+ import com.google.common.io.Files;
+ import com.google.common.io.Resources;
+@@ -461,13 +462,14 @@ public class MontiCoreScript extends Script implements GroovyRunner {
+                                              ICD4AnalysisGlobalScope cdScope) {
+     // First: derive the cds
+     List<ASTCDCompilationUnit> cds = new ArrayList<>();
+-    cds.add(deriveASTCD(astGrammar, glex, cdScope));
++    List<ASTCDCompilationUnit> cdsToComplete = new ArrayList<>();
++    cds.add(deriveASTCD(astGrammar, glex, cdScope, cdsToComplete));
+     cds.add(deriveSymbolCD(astGrammar, cdScope));
+     cds.add(deriveScopeCD(astGrammar, cdScope));
+     cds.add(generatePrettyPrinter(glex, astGrammar));
+ 
+     // Then: complete their CDs (must be done after all cds/symbols exist)
+-    for (ASTCDCompilationUnit cdAST : cds) {
++    for (ASTCDCompilationUnit cdAST : Iterables.concat(cds, cdsToComplete)) {
+       if (cdAST.getCDDefinition().getModifier().isPresentStereotype()
+               && cdAST.getCDDefinition().getModifier().getStereotype().contains(MC_NEEDS_SYMBOL_TABLE_COMPLETION)) {
+         MC2CD4CodeSymbolTableCompleter completer = new MC2CD4CodeSymbolTableCompleter();
+@@ -478,6 +480,13 @@ public class MontiCoreScript extends Script implements GroovyRunner {
+     return cds;
+   }
+ 
++  @Deprecated // Since 7.11
++  public ASTCDCompilationUnit deriveASTCD(ASTMCGrammar astGrammar,
++                                          GlobalExtensionManagement glex,
++                                          ICD4AnalysisGlobalScope cdScope) {
++    return this.deriveASTCD(astGrammar, glex, cdScope, new ArrayList<>());
++  }
++
+   /**
+    * Transforms grammar AST to class diagram AST.
+    *
+@@ -485,14 +494,16 @@ public class MontiCoreScript extends Script implements GroovyRunner {
+    * @param glex - object for managing hook points, features and global
+    * variables
+    * @param cdScope - grammar symbol table
++   * @param extraCDsToComplete - extra CDs to also complete
+    */
+   public ASTCDCompilationUnit deriveASTCD(ASTMCGrammar astGrammar,
+                                           GlobalExtensionManagement glex,
+-                                          ICD4AnalysisGlobalScope cdScope) {
++                                          ICD4AnalysisGlobalScope cdScope,
++                                          List<ASTCDCompilationUnit> extraCDsToComplete) {
+     // transformation
+     Optional<ASTCDCompilationUnit> ast = TransformationHelper.getCDforGrammar(cdScope, astGrammar);
+     ASTCDCompilationUnit astCD = ast.orElse(transformAndCreateSymbolTable(astGrammar, glex, cdScope));
+-    createCDSymbolsForSuperGrammars(glex, astGrammar, cdScope);
++    extraCDsToComplete.addAll(createCDSymbolsForSuperGrammars(glex, astGrammar, cdScope));
+     storeCDForGrammar(astGrammar, astCD);
+     return astCD;
+   }
+@@ -1221,17 +1232,19 @@ public class MontiCoreScript extends Script implements GroovyRunner {
+     }
+   }
+ 
+-  protected void createCDSymbolsForSuperGrammars(GlobalExtensionManagement glex, ASTMCGrammar astGrammar,
++  protected List<ASTCDCompilationUnit> createCDSymbolsForSuperGrammars(GlobalExtensionManagement glex, ASTMCGrammar astGrammar,
+                                                  ICD4AnalysisGlobalScope cdScope) {
++    List<ASTCDCompilationUnit> incompleteCdSymbolsOfSuper = new ArrayList<>();
+     if(astGrammar.isPresentSymbol()) {
+       MCGrammarSymbol sym = astGrammar.getSymbol();
+       for(MCGrammarSymbol mcgsym: MCGrammarSymbolTableHelper.getAllSuperGrammars(sym)) {
+         Optional<DiagramSymbol> importedCd = cdScope.resolveDiagramDown(mcgsym.getFullName());
+         if(importedCd.isEmpty() && mcgsym.isPresentAstNode()) {
+-          transformAndCreateSymbolTable(mcgsym.getAstNode(), glex, cdScope);
++          incompleteCdSymbolsOfSuper.add(transformAndCreateSymbolTable(mcgsym.getAstNode(), glex, cdScope));
+         }
+       }
+     }
++    return incompleteCdSymbolsOfSuper;
+   }
+ 
+   protected void createCDSymbolsForSuperGrammarsForSymbolCD(ASTMCGrammar astGrammar,
+diff --git a/monticore-generator/src/main/java/de/monticore/codegen/mc2cd/MC2CDBasisSymbolTableCompleter.java b/monticore-generator/src/main/java/de/monticore/codegen/mc2cd/MC2CDBasisSymbolTableCompleter.java
+index f296101f8..63153852b 100644
+--- a/monticore-generator/src/main/java/de/monticore/codegen/mc2cd/MC2CDBasisSymbolTableCompleter.java
++++ b/monticore-generator/src/main/java/de/monticore/codegen/mc2cd/MC2CDBasisSymbolTableCompleter.java
+@@ -9,7 +9,7 @@ public class MC2CDBasisSymbolTableCompleter extends CDBasisSymbolTableCompleter
+ 
+   @Override
+   public void visit(ASTCDCompilationUnit node) {
+-    // Do nothing
++    // Do nothing for ASTCDCompilationUnits
+   }
+ 
+ }
+-- 
+2.42.0.windows.2
+
