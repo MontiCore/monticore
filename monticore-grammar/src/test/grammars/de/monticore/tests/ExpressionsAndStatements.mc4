@@ -9,6 +9,7 @@ import de.monticore.siunit.*;
 import de.monticore.statements.*;
 import de.monticore.symbols.*;
 import de.monticore.types.*;
+import de.monticore.temporal.*;
 
 /* Test Grammar: This is not intended to become a MontiCore stable grammar. */
 
@@ -17,6 +18,9 @@ grammar ExpressionsAndStatements
             // Literals
             MCCommonLiterals,
             SIUnitLiterals,
+            DETemporals,
+            ISOTemporals,
+            EscapedTemporalLiterals,
             // Expressions
             AssignmentExpressions,
             BitExpressions,

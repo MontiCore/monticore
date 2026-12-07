@@ -1,14 +1,29 @@
 // (c) https://github.com/MontiCore/monticore
 package de.monticore.interpreter;
 
+import de.monticore.interpreter.util.InterpreterAccess4Tests;
 import de.monticore.runtime.junit.AbstractMCTest;
+import de.monticore.symbols.basicsymbols.BasicSymbolsMill;
+import de.monticore.symbols.basicsymbols._symboltable.IBasicSymbolsGlobalScope;
+import de.monticore.symbols.basicsymbols._symboltable.VariableSymbol;
 import de.monticore.symbols.util.Class2MCTestUtil;
+import de.monticore.temporals.MCPeriod;
 import de.monticore.tests.expressionsandstatements.TestExpressionsAndStatementsTool;
 import de.monticore.tests.expressionsandstatements._ast.ASTBehaviorInput;
+import de.monticore.types3.temporal.TemporalSymTypeFactory;
 import de.monticore.values.MCValue;
+import de.monticore.values.MCValueObject;
 import de.se_rwth.commons.logging.LogStub;
 import org.junit.jupiter.api.BeforeEach;
 
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.Period;
+import java.time.temporal.ChronoUnit;
+
+import static de.monticore.types.check.DefsTypeBasic.variable;
+import static de.monticore.types3.util.DefsTypesForTests.inScope;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -22,6 +37,29 @@ public abstract class AbstractInterpreterTest extends AbstractMCTest {
     LogStub.initPlusLog();
     TestExpressionsAndStatementsTool.initLanguage();
     Class2MCTestUtil.initializeClass2MC4OOSymbols();
+
+    // create Temporal variables for testing
+    IBasicSymbolsGlobalScope globalScope = BasicSymbolsMill.globalScope();
+    VariableSymbol varSymTime = variable("localTime", TemporalSymTypeFactory.createDayTime());
+    VariableSymbol varSymDate = variable("localDate", TemporalSymTypeFactory.createTimePoint());
+    VariableSymbol varSymMCPeriod1 = variable("mcPeriod1", TemporalSymTypeFactory.createPeriod());
+    VariableSymbol varSymMCPeriod2 = variable("mcPeriod2", TemporalSymTypeFactory.createPeriod());
+    varSymTime = inScope(globalScope, varSymTime);
+    varSymDate = inScope(globalScope, varSymDate);
+    varSymMCPeriod1 = inScope(globalScope, varSymMCPeriod1);
+    varSymMCPeriod2 = inScope(globalScope, varSymMCPeriod2);
+    InterpreterAccess4Tests interpreter = testTool.getInterpreter();
+
+    interpreter.addVariable(varSymTime, new MCValueObject(LocalTime.of(12, 0, 0)));
+    interpreter.addVariable(varSymDate, new MCValueObject(LocalDate.of(2000, 1, 1)));
+    interpreter.addVariable(varSymMCPeriod1, new MCValueObject(new MCPeriod(
+     Period.of(1, 1, 1),
+     Duration.of(1, ChronoUnit.HOURS)))
+    );
+    interpreter.addVariable(varSymMCPeriod2, new MCValueObject(new MCPeriod(
+     Period.of(2, 2, 2),
+     Duration.of(2, ChronoUnit.HOURS)))
+    );
   }
 
   /**

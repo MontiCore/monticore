@@ -62,7 +62,7 @@ public class InterpreterDocuTest extends AbstractInterpreterTest {
   }
 
   protected StatementsInterpreter getMyLangInterpreter() {
-    InterpreterAccess4Tests interpreter = tool.initializeInterpreter();
+    InterpreterAccess4Tests interpreter = tool.getInterpreter();
     return new StatementsInterpreter(
         interpreter.getTraverser(),
         interpreter.getInterpreterData()
