@@ -1,0 +1,140 @@
+From a85e78c6fd208866dcdc6dafab1a0e84133853d2 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Alex=20L=C3=BCpges?= <luepges@se-rwth.de>
+Date: Tue, 8 Dec 2026 17:30:40 +0100
+Subject: [PATCH] cleanup comments
+
+
+diff --git a/monticore-generator/src/main/java/de/monticore/cli/MontiCoreTool.java b/monticore-generator/src/main/java/de/monticore/cli/MontiCoreTool.java
+index dec02a7cb..1736497ad 100644
+--- a/monticore-generator/src/main/java/de/monticore/cli/MontiCoreTool.java
++++ b/monticore-generator/src/main/java/de/monticore/cli/MontiCoreTool.java
+@@ -16,7 +16,7 @@ import de.monticore.grammar.grammar_withconcepts.Grammar_WithConceptsMill;
+ import de.monticore.grammar.grammar_withconcepts._visitor.Grammar_WithConceptsTraverser;
+ import de.monticore.literals.mccommonliterals.types3.MCCommonLiteralsTypeVisitor;
+ import de.monticore.types.mcbasictypes.types3.MCBasicTypesTypeVisitor;
+-import de.monticore.types.mcbasictypes.types3.MCBasicTypesTypeVisitorFix;
++import de.monticore.types.mcbasictypes.types3.MCBasicTypesTypeVisitorFixForMC;
+ import de.monticore.types3.Type4Ast;
+ import de.monticore.types3.util.MapBasedTypeCheck3;
+ import de.se_rwth.commons.logging.Log;
+@@ -300,7 +300,7 @@ public class MontiCoreTool {
+     visMCCommonLiterals.setType4Ast(type4Ast);
+     traverser.add4MCCommonLiterals(visMCCommonLiterals);
+ 
+-    MCBasicTypesTypeVisitor visMCBasicTypes = new MCBasicTypesTypeVisitorFix();
++    MCBasicTypesTypeVisitor visMCBasicTypes = new MCBasicTypesTypeVisitorFixForMC();
+     visMCBasicTypes.setType4Ast(type4Ast);
+     traverser.add4MCBasicTypes(visMCBasicTypes);
+ 
+diff --git a/monticore-generator/src/main/java/de/monticore/types/mcbasictypes/types3/MCBasicTypesTypeVisitorFix.java b/monticore-generator/src/main/java/de/monticore/types/mcbasictypes/types3/MCBasicTypesTypeVisitorFixForMC.java
+similarity index 72%
+rename from monticore-generator/src/main/java/de/monticore/types/mcbasictypes/types3/MCBasicTypesTypeVisitorFix.java
+rename to monticore-generator/src/main/java/de/monticore/types/mcbasictypes/types3/MCBasicTypesTypeVisitorFixForMC.java
+index 2774ab98b..bea3db122 100644
+--- a/monticore-generator/src/main/java/de/monticore/types/mcbasictypes/types3/MCBasicTypesTypeVisitorFix.java
++++ b/monticore-generator/src/main/java/de/monticore/types/mcbasictypes/types3/MCBasicTypesTypeVisitorFixForMC.java
+@@ -19,26 +19,12 @@ import java.util.Optional;
+  * This fallback returns a "fake" object type.
+  * This is as the classpath of the DSL is currently not a part of the symbol path.
+  * The symbol adapter infrastructure does not offer any way to offer "fallbacks".
++ * See <a href="https://git.rwth-aachen.de/monticore/monticore/-/work_items/5307">issue</a>
+  */
+-public class MCBasicTypesTypeVisitorFix extends MCBasicTypesTypeVisitor {
++public class MCBasicTypesTypeVisitorFixForMC extends MCBasicTypesTypeVisitor {
+ 
+   final static boolean FIND_FAKE_TYPES = true;
+ 
+-    /*
+-    This is an incomplete list of the faketypes:
+-        SymTypeExpression
+-        IStereotypeSymbol
+-        CompKindExpression
+-      > StringReader:<1,15> - StringReader:<1,76>: 0xA0324 Cannot find symbol de.monticore.symbols.basicsymbols._symboltable.VariableSymbol
+-      > StringReader:<1,0> - StringReader:<1,43>: 0xA0324 Cannot find symbol de.monticore.tf.odrules._ast.ASTODAttribute
+-      > StringReader:<1,0> - StringReader:<1,45>: 0xA0324 Cannot find symbol de.monticore.tf.rule2od.Variable2AttributeMap
+-      > StringReader:<1,0> - StringReader:<1,40>: 0xA0324 Cannot find symbol de.monticore.tf.ast.IReplacementOperator
+-   */
+-
+-  /*
+-    Adding the classpath to the symbol path leads to ambigious finds
+-   */
+-
+   @Override
+   public void endVisit(ASTMCQualifiedName qName) {
+     IBasicSymbolsScope enclosingScope =
+@@ -53,7 +39,6 @@ public class MCBasicTypesTypeVisitorFix extends MCBasicTypesTypeVisitor {
+       // We don't have the java runtime as a symbolpath
+       type = Optional.of(SymTypeExpressionFactory.createTypeObject(TypeCheckFix.registerFakeType(qName.getPartsList().getLast(), qName.getQName())));
+       Log.info("0xA0324 Creating fake type " + qName.getQName(), "MCBasicTypesTypeVisitorFix");
+-
+     } else {
+       Log.error("0xA0324 Cannot find symbol " + qName.getQName(),
+               qName.get_SourcePositionStart(),
+diff --git a/monticore-generator/src/main/java/de/monticore/types3/TypeCheckFix.java b/monticore-generator/src/main/java/de/monticore/types3/TypeCheckFix.java
+index 24abeafbb..2cf6bcb9a 100644
+--- a/monticore-generator/src/main/java/de/monticore/types3/TypeCheckFix.java
++++ b/monticore-generator/src/main/java/de/monticore/types3/TypeCheckFix.java
+@@ -3,12 +3,13 @@ package de.monticore.types3;
+ 
+ import de.monticore.cd4code._visitor.CD4CodeTraverser;
+ import de.monticore.symbols.basicsymbols.BasicSymbolsMill;
++import de.monticore.symbols.basicsymbols._symboltable.IBasicSymbolsScope;
+ import de.monticore.symbols.basicsymbols._symboltable.TypeSymbol;
+ import de.monticore.symboltable.modifiers.AccessModifier;
+ import de.monticore.types.check.SymTypeExpression;
+ import de.monticore.types.check.SymTypeExpressionFactory;
+ import de.monticore.types.mcbasictypes.types3.MCBasicTypesTypeVisitor;
+-import de.monticore.types.mcbasictypes.types3.MCBasicTypesTypeVisitorFix;
++import de.monticore.types.mcbasictypes.types3.MCBasicTypesTypeVisitorFixForMC;
+ import de.monticore.types.mccollectiontypes._ast.ASTMCGenericType;
+ import de.monticore.types.mcsimplegenerictypes.types3.MCSimpleGenericTypesTypeVisitor;
+ import de.monticore.types3.util.MapBasedTypeCheck3;
+@@ -17,13 +18,17 @@ import de.se_rwth.commons.Names;
+ import java.util.List;
+ 
+ /**
+- * A collection of fixes for the TC3 usage
++ * A collection of fixes & hackarounds for the TC3 usage
+  */
+ public class TypeCheckFix {
+ 
+   /**
+-   * Modify the CD4C TC3 to fix:
+-   * - MCBasicTypesTypeVisitor: Missing backtracking on resolving
++   * Modify the CD4C TC3 to fix.
++   * See <a href="https://git.rwth-aachen.de/monticore/monticore/-/work_items/5307">issue</a>
++   * - MCBasicTypesTypeVisitor: Missing backtracking on resolving/use standard symbol
++   * - MCBasicTypesTypeVisitor: Find fake symbols (option 5 of the #5307)
++   * - MCSimpleGenericTypesTypeVisitor: Find fake symbols (option 5 of the #5307)
++   * TODO: Goal is to remove the workaround of this file at some point in time
+    */
+   public static void fixCDTC() {
+     CD4CodeTraverser traverser = (CD4CodeTraverser) ((MapBasedTypeCheck3) TypeCheck3.getDelegate()).getTypeTraverser();
+@@ -32,7 +37,9 @@ public class TypeCheckFix {
+     Type4Ast type4Ast = ((MapBasedTypeCheck3) TypeCheck3.getDelegate()).getType4Ast();
+ 
+     {
+-      MCBasicTypesTypeVisitor visMCBasicTypes = new MCBasicTypesTypeVisitorFix();
++      // Fix 1: Use standard symbol resolving instead of resolving within types
++      // Fix 2: Resolve fake symbols on resolving failure
++      MCBasicTypesTypeVisitor visMCBasicTypes = new MCBasicTypesTypeVisitorFixForMC();
+       visMCBasicTypes.setType4Ast(type4Ast);
+       traverser.getMCBasicTypesVisitorList().clear();
+       traverser.add4MCBasicTypes(visMCBasicTypes);
+@@ -56,12 +63,8 @@ public class TypeCheckFix {
+     }
+   }
+ 
+-  public static void registerFakeType(Class<?> c) {
+-    registerFakeType(c.getSimpleName(), c.getName());
+-  }
+-
+   public static TypeSymbol registerFakeType(String simplename, String fullName) {
+-    var spannedScope = BasicSymbolsMill.scope();
++    IBasicSymbolsScope spannedScope = BasicSymbolsMill.scope();
+     spannedScope.setEnclosingScope(BasicSymbolsMill.globalScope());
+     TypeSymbol sym = BasicSymbolsMill.typeSymbolBuilder().setName(simplename).setFullName(fullName)
+             .setEnclosingScope(BasicSymbolsMill.globalScope()).setSpannedScope(spannedScope)
+-- 
+2.42.0.windows.2
+
