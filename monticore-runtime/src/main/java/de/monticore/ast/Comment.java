@@ -7,6 +7,8 @@ package de.monticore.ast;
 
 import de.se_rwth.commons.SourcePosition;
 
+import java.util.stream.Collectors;
+
 
 /**
  * Class represents a comment (contains the comment and the start- and end-position)
@@ -54,6 +56,30 @@ public class Comment {
   
   public void setText(String text) {
     this.text = text;
+  }
+
+  /**
+   * @return the text of the comment without its delimiters: {@code //},
+   * {@code /*}, {@code /**}, the closing {@code *}{@code /}, and the asterisks
+   * at the start of the lines of a block comment. Lines are stripped and
+   * separated by line breaks.
+   */
+  public String getTextWithoutDelimiters() {
+    String content = text.strip();
+    if (content.startsWith("//")) {
+      return content.substring(2).strip();
+    }
+    if (content.startsWith("/*")) {
+      content = content.substring(content.startsWith("/**") ? 3 : 2);
+      if (content.endsWith("*/")) {
+        content = content.substring(0, content.length() - 2);
+      }
+    }
+    return content.lines()
+      .map(String::strip)
+      .map(line -> line.startsWith("*") ? line.substring(1).strip() : line)
+      .collect(Collectors.joining("\n"))
+      .strip();
   }
   
   public boolean equals(Object o) {
