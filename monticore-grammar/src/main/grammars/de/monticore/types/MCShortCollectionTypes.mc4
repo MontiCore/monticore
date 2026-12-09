@@ -4,34 +4,35 @@ package de.monticore.types;
 import de.monticore.types.*;
 
 /**
- * This grammar introduces short notations for collection types:
+ * This grammar introduces a short notation for optional types:
  *
  *   T?   which is equivalent to   Optional<T>
- *   T*   which is equivalent to   List<T>
  *
  * Examples:
  *   Person?        Optional<Person>
  *   List<int>?     Optional<List<int>>
  *   int[]?         Optional<int[]>
- *   Person*        List<Person>
- *   Person?*       List<Optional<Person>>
- *   Person*?       Optional<List<Person>>
  *
- * The short notations are kept in a separate grammar (instead of
- * MCCollectionTypes), s.t. languages explicitly opt into them.
- * "?" can be combined with other uses of "?", e.g.,
+ * The short notation is kept in a separate grammar (instead of
+ * MCCollectionTypes), s.t. languages explicitly opt into this notation.
+ * It can be combined with other uses of "?", e.g.,
  * the conditional expression "c ? a : b" (CommonExpressions),
  * the operators of OptionalOperators (e.g., "?:", "?==", "?<"),
  * and wildcard type arguments "? extends T" (MCFullGenericTypes).
- * "*" can be combined with other uses of "*", e.g.,
- * the multiplication "a * b" (CommonExpressions).
  *
- * The grammar extends MCCollectionTypes, as the short notations are
- * semantically identical to the long notations and both notations
- * should be usable side by side.
+ * The grammar extends MCCollectionTypes, as T? is semantically
+ * identical to Optional<T> and both notations should be usable
+ * side by side.
  *
- * This grammar is part of a hierarchy of types, which can be found
- * under
+ * This grammar is part of a hierarchy of types, namely
+ * * types.MCBasicTypes.mc4
+ *   * types/MCArrayTypes.mc4
+ *   * types/MCCollectionTypes.mc4
+ *     * types/MCSimpleGenericTypes.mc4
+ *       * types/MCFullGenericTypes.mc4C
+ *     * types/MCShortCollectionTypes.mc4
+ *
+ * A description of the hierarchy can be found under
  *   https://github.com/MontiCore/monticore/blob/dev/monticore-grammar/
  *                 src/main/grammars/de/monticore/types/Types.md
  *
@@ -43,21 +44,17 @@ component grammar MCShortCollectionTypes
   /** ASTMCShortOptionalType represents the optional type T?,
    * which is the short notation of Optional<T>.
    *
+   * The production does not extend MCOptionalType:
+   * MCOptionalType holds an MCTypeArgument, whereas T? has to start
+   * with MCType itself to be (directly) left-recursive,
+   * as ANTLR rejects mutually left-recursive rules
+   * (e.g., MCType -> MCTypeArgument -> MCType with MCSimpleGenericTypes).
+   *
    * Example:
    * Person? p = Optional.empty();
    */
-  MCShortOptionalType extends MCOptionalType <170> =
-    MCTypeArgument "?"
-  ;
-
-  /** ASTMCShortListType represents the list type T*,
-   * which is the short notation of List<T>.
-   *
-   * Example:
-   * Person* ps = [];
-   */
-  MCShortListType extends MCListType <170> =
-    MCTypeArgument "*"
+  MCShortOptionalType implements MCType <170> =
+    MCType "?"
   ;
 
 }

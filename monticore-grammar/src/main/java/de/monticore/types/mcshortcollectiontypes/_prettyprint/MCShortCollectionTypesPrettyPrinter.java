@@ -4,7 +4,6 @@ package de.monticore.types.mcshortcollectiontypes._prettyprint;
 import de.monticore.prettyprint.CommentPrettyPrinter;
 import de.monticore.prettyprint.IndentPrinter;
 import de.monticore.types.mcbasictypes._ast.ASTMCType;
-import de.monticore.types.mcshortcollectiontypes._ast.ASTMCShortListType;
 import de.monticore.types.mcshortcollectiontypes._ast.ASTMCShortOptionalType;
 
 public class MCShortCollectionTypesPrettyPrinter
@@ -22,15 +21,6 @@ public class MCShortCollectionTypesPrettyPrinter
   @Override
   public void handle(ASTMCShortOptionalType node) {
     handleShortType(node, node.getMCType(), "?");
-  }
-
-  /**
-   * prints {@code T*} without whitespace between the type and the "*"
-   * (the generated pretty printer would print {@code T *}).
-   */
-  @Override
-  public void handle(ASTMCShortListType node) {
-    handleShortType(node, node.getMCType(), "*");
   }
 
   /**

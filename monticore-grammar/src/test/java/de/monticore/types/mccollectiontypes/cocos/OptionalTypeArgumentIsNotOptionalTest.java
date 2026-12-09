@@ -8,12 +8,14 @@ import de.monticore.tests.expressionsandstatements.ExpressionsAndStatementsMill;
 import de.monticore.tests.expressionsandstatements.TestExpressionsAndStatementsTool;
 import de.monticore.tests.expressionsandstatements._ast.ASTBehaviorInput;
 import de.monticore.tests.expressionsandstatements._cocos.ExpressionsAndStatementsCoCoChecker;
+import de.monticore.types.mcshortcollectiontypes.cocos.ShortOptionalTypeArgumentIsNotOptional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Tests {@link OptionalTypeArgumentIsNotOptional}
+ * and {@link ShortOptionalTypeArgumentIsNotOptional}.
  */
 @TestWithMCLanguage(ExpressionsAndStatementsMill.class)
 public class OptionalTypeArgumentIsNotOptionalTest {
@@ -29,6 +31,7 @@ public class OptionalTypeArgumentIsNotOptionalTest {
     checker = new ExpressionsAndStatementsCoCoChecker();
     checker.setTraverser(ExpressionsAndStatementsMill.inheritanceTraverser());
     checker.addCoCo(new OptionalTypeArgumentIsNotOptional());
+    checker.addCoCo(new ShortOptionalTypeArgumentIsNotOptional());
   }
 
   @ParameterizedTest
@@ -38,9 +41,6 @@ public class OptionalTypeArgumentIsNotOptionalTest {
       "List<Optional<int>> x;",
       "Optional<List<int>> x;",
       "List<int?> x;",
-      "int?* x;",
-      "int*? x;",
-      "Optional<int?*> x;",
       "Optional<int>[] x;",
       "Optional<Optional<int>[]> x;",
   })

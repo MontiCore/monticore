@@ -104,16 +104,13 @@ language components.
 
 ## [`MCShortCollectionTypes`](MCShortCollectionTypes.mc4)
 
-This language component allows to express optional and list types
-with short notations:
-`Person?` is equivalent to `Optional<Person>` and
-`Person*` is equivalent to `List<Person>`.
+This language component allows to express optional types
+with the short notation `Person?`, which is equivalent to `Optional<Person>`.
 `MCShortCollectionTypes` extends `MCCollectionTypes` and can be combined
 with any of the above language components,
-as well as with other language components using `?` or `*`,
-e.g., the conditional expression `c ? a : b`,
-the operators of `OptionalOperators`,
-or the multiplication `a * b`.
+as well as with other language components using `?`,
+e.g., the conditional expression `c ? a : b`
+or the operators of `OptionalOperators`.
 
 ## [`SIUnitTypes4Math`](../siunit/SIUnitTypes4Math.mc4)
 
