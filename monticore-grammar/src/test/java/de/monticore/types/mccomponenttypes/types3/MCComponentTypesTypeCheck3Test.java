@@ -30,6 +30,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -75,6 +76,7 @@ public class MCComponentTypesTypeCheck3Test extends AbstractMCTest {
     assertSame(component, result.get().getTypeInfo());
     assertSame(component, ast.getDefiningSymbol().orElseThrow());
     assertSame(ast, result.get().getSourceNode().orElseThrow());
+    assertSame(component, result.get().getSourceInfo().getSourceSymbol().orElseThrow());
     assertSame(result.get(),
         MCComponentTypesTypeCheck3.compTypeFromAST(ast).orElseThrow());
   }
@@ -96,6 +98,37 @@ public class MCComponentTypesTypeCheck3Test extends AbstractMCTest {
     assertSame(string, result.get().asGenericComponentType()
         .getTypeBindingsAsList().getFirst().getTypeInfo());
     assertSame(ast, result.get().getSourceNode().orElseThrow());
+    CompKindExpression clone = result.get().deepClone();
+    assertNotSame(result.get().getSourceInfo(), clone.getSourceInfo());
+    assertSame(component, clone.getSourceInfo().getSourceSymbol().orElseThrow());
+    assertSame(ast, clone.getSourceInfo().getSourceNode().orElseThrow());
+    clone.setSourceNodeAbsent();
+    assertTrue(clone.getSourceInfo().getSourceNode().isEmpty());
+    assertSame(ast, result.get().getSourceInfo().getSourceNode().orElseThrow());
+  }
+
+  @Test
+  public void shouldCompareComponentTypesByNameFormAndArguments() throws IOException {
+    addType("First");
+    addType("Second");
+    addComponent("A");
+    addComponent("B");
+    CompKindExpression simple = resolve("A");
+    CompKindExpression generic = resolve("A<First>");
+    CompKindExpression otherArgument = resolve("A<Second>");
+
+    assertTrue(simple.compareTo(generic) < 0);
+    assertTrue(generic.compareTo(simple) > 0);
+    assertTrue(generic.compareTo(resolve("A<First,First>")) < 0);
+    assertTrue(generic.compareTo(otherArgument) < 0);
+    assertTrue(otherArgument.compareTo(generic) > 0);
+    assertTrue(otherArgument.compareTo(resolve("B")) < 0);
+    assertEquals(0, generic.compareTo(resolve("A<First>")));
+  }
+
+  protected CompKindExpression resolve(String input) throws IOException {
+    return MCComponentTypesTypeCheck3.compTypeFromAST(scoped(parse(input).orElseThrow()))
+        .orElseThrow();
   }
 
   @Test

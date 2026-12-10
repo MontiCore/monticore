@@ -49,10 +49,10 @@ public class CompType4Ast {
   public void setTypeOfComponent(
       @NonNull ASTMCComponentType node,
       @NonNull CompKindExpression type) {
-    componentTypes.put(
-        Preconditions.checkNotNull(node),
-        Optional.of(Preconditions.checkNotNull(type))
-    );
+    Preconditions.checkNotNull(node);
+    Preconditions.checkNotNull(type);
+    type.getSourceInfo()._internal_setSourceNode(node);
+    componentTypes.put(node, Optional.of(type));
   }
 
   public void setTypeOfComponentAbsent(@NonNull ASTMCComponentType node) {

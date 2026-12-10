@@ -202,7 +202,7 @@ public class CompKindOfGenericComponentType extends CompKindExpression {
       .map(SymTypeExpression::deepClone)
       .collect(Collectors.toList());
     CompKindOfGenericComponentType clone = new CompKindOfGenericComponentType(compTypeSymbol, clonedBindings);
-    getSourceNode().ifPresent(clone::setSourceNode);
+    clone.copySourceInfo(getSourceInfo());
     clone.addArgument(getArguments());
     clone.bindParams();
     return clone;

@@ -27,6 +27,7 @@ mlc MCComponentTypes {
     include "$projectDir/src/main/java/de/monticore/types/check/CompKindOfComponentType.java";
     include "$projectDir/src/main/java/de/monticore/types/check/CompKindOfGenericComponentType.java";
     include "$projectDir/src/main/java/de/monticore/types/check/SymTypeExpression.java";
+    include "$projectDir/src/main/java/de/monticore/types/check/SymTypeSourceInfo.java";
     include "$projectDir/src/main/java/de/monticore/types3/Type4Ast.java";
     include "$projectDir/src/main/java/de/monticore/types3/TypeCheck3.java";
     include "$projectDir/src/main/java/de/monticore/types3/generics/context/InferenceContext4Ast.java";

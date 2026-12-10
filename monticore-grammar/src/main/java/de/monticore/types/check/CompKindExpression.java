@@ -8,7 +8,6 @@ import de.monticore.symbols.compsymbols._ast.ASTSubcomponentArgument;
 import de.monticore.symbols.compsymbols._symboltable.ComponentTypeSymbol;
 import de.se_rwth.commons.logging.Log;
 
-import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -21,12 +20,12 @@ import java.util.Optional;
  * bound type arguments {@code MyComp<Integer>}. This is not representable by Symbols alone, as generic
  * components only have unspecific type parameters ({@code MyComp<T>}.
  */
-public abstract class CompKindExpression {
+public abstract class CompKindExpression implements Comparable<CompKindExpression> {
 
   protected final ComponentTypeSymbol component;
   protected LinkedHashMap<VariableSymbol, ASTSubcomponentArgument> parameterBindings;
   protected List<ASTSubcomponentArgument> arguments;
-  protected WeakReference<ASTNode> sourceNode = new WeakReference<>(null);
+  protected SymTypeSourceInfo sourceInfo = new SymTypeSourceInfo();
 
   /**
    * @return a {@code List} of the configuration arguments of this component.
@@ -145,7 +144,7 @@ public abstract class CompKindExpression {
    * node alive.
    */
   public Optional<ASTNode> getSourceNode() {
-    return Optional.ofNullable(this.sourceNode.get());
+    return getSourceInfo().getSourceNode();
   }
 
   /**
@@ -153,12 +152,21 @@ public abstract class CompKindExpression {
    * @see CompKindExpression#getSourceNode
    */
   public void setSourceNode(ASTNode sourceNode) {
-    this.sourceNode = new WeakReference<>(Preconditions.checkNotNull(sourceNode));
+    getSourceInfo()._internal_setSourceNode(Preconditions.checkNotNull(sourceNode));
   }
 
   /** @see CompKindExpression#getSourceNode */
   public void setSourceNodeAbsent() {
-    this.sourceNode.clear();
+    getSourceInfo()._internal_setSourceNode(null);
+  }
+
+  public SymTypeSourceInfo getSourceInfo() {
+    return sourceInfo;
+  }
+
+  /** Copies provenance when cloning a component type expression. */
+  protected void copySourceInfo(SymTypeSourceInfo sourceInfo) {
+    this.sourceInfo = new SymTypeSourceInfo(sourceInfo);
   }
 
   protected CompKindExpression(ComponentTypeSymbol component) {
@@ -175,6 +183,36 @@ public abstract class CompKindExpression {
   public abstract String printName();
 
   public abstract String printFullName();
+
+  /**
+   * Orders component types by qualified name, generic form, arity, and then
+   * type arguments. This ordering is not consistent with object identity.
+   */
+  @Override
+  public int compareTo(CompKindExpression other) {
+    int comparison = getTypeInfo().getFullName().compareTo(other.getTypeInfo().getFullName());
+    if (comparison != 0) {
+      return comparison;
+    }
+    comparison = Boolean.compare(isGenericComponentType(), other.isGenericComponentType());
+    if (comparison != 0 || !isGenericComponentType()) {
+      return comparison;
+    }
+
+    List<SymTypeExpression> arguments = asGenericComponentType().getTypeBindingsAsList();
+    List<SymTypeExpression> otherArguments = other.asGenericComponentType().getTypeBindingsAsList();
+    comparison = Integer.compare(arguments.size(), otherArguments.size());
+    if (comparison != 0) {
+      return comparison;
+    }
+    for (int i = 0; i < arguments.size(); i++) {
+      comparison = arguments.get(i).compareTo(otherArguments.get(i));
+      if (comparison != 0) {
+        return comparison;
+      }
+    }
+    return 0;
+  }
 
   /**
    * @return The {@link CompKindExpression} that represents this component's super components. E.g., given

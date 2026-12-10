@@ -133,7 +133,7 @@ public class MCComponentTypesTypeVisitor
       @NonNull ASTMCComponentType node,
       @NonNull CompKindExpression result) {
     node.setDefiningSymbol(result.getTypeInfo());
-    result.setSourceNode(node);
+    result.getSourceInfo().setSourceSymbol(result.getTypeInfo());
     getCompType4Ast().setTypeOfComponent(node, result);
   }
 }
