@@ -13,23 +13,24 @@ import de.monticore.types.*;
  *   List<int>?     Optional<List<int>>
  *   int[]?         Optional<int[]>
  *
- * The short notation is kept in a separate grammar (instead of
- * MCCollectionTypes), s.t. languages explicitly opt into this notation.
- * It can be combined with other uses of "?", e.g.,
- * the conditional expression "c ? a : b" (CommonExpressions),
+ * The short notation is kept in a separate grammar
+ * (instead of in MCCollectionTypes),
+ * so that languages explicitly opt into this notation.
+ * It can be combined with other uses of "?",
+ * e.g., the conditional expression "c ? a : b" (CommonExpressions),
  * the operators of OptionalOperators (e.g., "?:", "?==", "?<"),
  * and wildcard type arguments "? extends T" (MCFullGenericTypes).
  *
- * The grammar extends MCCollectionTypes, as T? is semantically
- * identical to Optional<T> and both notations should be usable
- * side by side.
+ * The grammar extends MCCollectionTypes,
+ * as T? is semantically identical to Optional<T>
+ * and both notations should be usable side by side.
  *
  * This grammar is part of a hierarchy of types, namely
  * * types.MCBasicTypes.mc4
  *   * types/MCArrayTypes.mc4
  *   * types/MCCollectionTypes.mc4
  *     * types/MCSimpleGenericTypes.mc4
- *       * types/MCFullGenericTypes.mc4C
+ *       * types/MCFullGenericTypes.mc4
  *     * types/MCShortCollectionTypes.mc4
  *
  * A description of the hierarchy can be found under
@@ -45,8 +46,9 @@ component grammar MCShortCollectionTypes
    * which is the short notation of Optional<T>.
    *
    * The production does not extend MCOptionalType:
-   * MCOptionalType holds an MCTypeArgument, whereas T? has to start
-   * with MCType itself to be (directly) left-recursive,
+   * MCOptionalType holds an MCTypeArgument,
+   * whereas T? has to start with MCType itself
+   * to be (directly) left-recursive,
    * as ANTLR rejects mutually left-recursive rules
    * (e.g., MCType -> MCTypeArgument -> MCType with MCSimpleGenericTypes).
    *

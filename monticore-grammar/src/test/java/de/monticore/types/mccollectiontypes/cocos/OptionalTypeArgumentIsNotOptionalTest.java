@@ -12,7 +12,6 @@ import de.monticore.tests.expressionsandstatements._ast.ASTBehaviorInput;
 import de.monticore.tests.expressionsandstatements._cocos.ExpressionsAndStatementsCoCoChecker;
 import de.monticore.types.check.SymTypeExpression;
 import de.monticore.types.mccollectiontypes.types3.util.MCCollectionSymTypeFactory;
-import de.monticore.types.mcshortcollectiontypes.cocos.ShortOptionalTypeArgumentIsNotOptional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -25,7 +24,7 @@ import static de.monticore.types3.util.DefsTypesForTests.typeVariable;
 
 /**
  * Tests {@link OptionalTypeArgumentIsNotOptional}
- * and {@link ShortOptionalTypeArgumentIsNotOptional}.
+ * for both the long and the short notation of optionals.
  */
 @TestWithMCLanguage(ExpressionsAndStatementsMill.class)
 public class OptionalTypeArgumentIsNotOptionalTest {
@@ -41,7 +40,6 @@ public class OptionalTypeArgumentIsNotOptionalTest {
     checker = new ExpressionsAndStatementsCoCoChecker();
     checker.setTraverser(ExpressionsAndStatementsMill.inheritanceTraverser());
     checker.addCoCo(new OptionalTypeArgumentIsNotOptional());
-    checker.addCoCo(new ShortOptionalTypeArgumentIsNotOptional());
     addTypeVariables();
   }
 

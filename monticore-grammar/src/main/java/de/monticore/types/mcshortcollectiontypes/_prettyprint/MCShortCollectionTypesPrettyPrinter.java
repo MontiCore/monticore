@@ -25,7 +25,7 @@ public class MCShortCollectionTypesPrettyPrinter
 
   /**
    * A trailing space is printed afterward (like the generated printers),
-   * s.t., e.g., {@code Person? p} is not printed as {@code Person?p}.
+   * so that, e.g., {@code Person? p} is not printed as {@code Person?p}.
    */
   protected void handleShortType(ASTMCType node, ASTMCType inner,
                                  String suffix) {

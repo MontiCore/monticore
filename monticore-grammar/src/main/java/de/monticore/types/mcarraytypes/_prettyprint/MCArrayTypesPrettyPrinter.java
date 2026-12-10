@@ -18,9 +18,15 @@ public class MCArrayTypesPrettyPrinter extends MCArrayTypesPrettyPrinterTOP {
 
     // The action + astrule combination of dimension requires manual work
     node.getMCType().accept(getTraverser());
+    // the inner type may end with a space (e.g., after names),
+    // print "T[]" instead of "T []"
+    getPrinter().stripTrailing();
     for (int i = 0; i < node.getDimensions(); i++) {
       getPrinter().print("[]");
     }
+    // trailing space like the generated printers,
+    // so that, e.g., "T[] x" is not printed as "T[]x"
+    getPrinter().print(" ");
 
     if (this.isPrintComments()) {
       de.monticore.prettyprint.CommentPrettyPrinter.printPostComments(node, getPrinter());
