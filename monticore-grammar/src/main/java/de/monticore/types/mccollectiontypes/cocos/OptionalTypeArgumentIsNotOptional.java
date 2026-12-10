@@ -34,7 +34,7 @@ public class OptionalTypeArgumentIsNotOptional
     // type arguments without a type (e.g., wildcards) are not checked
     Optional<SymTypeExpression> innerType = node.getMCTypeArgument().getMCTypeOpt().map(TypeCheck3::symTypeFromAST);
     if (innerType.isPresent() && !innerType.get().isObscureType()
-        && MCCollectionSymTypeRelations.isOptional(innerType.get())) {
+        && MCCollectionSymTypeRelations.isOptionalOrSubType(innerType.get())) {
       Log.error(ERROR_CODE + " "
               + String.format(ERROR_MSG_FORMAT, innerType.get().printFullName()),
           node.get_SourcePositionStart(), node.get_SourcePositionEnd()

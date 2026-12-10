@@ -28,7 +28,7 @@ public class ShortOptionalTypeArgumentIsNotOptional
     Preconditions.checkNotNull(node);
     SymTypeExpression innerType = TypeCheck3.symTypeFromAST(node.getMCType());
     if (!innerType.isObscureType()
-        && MCCollectionSymTypeRelations.isOptional(innerType)) {
+        && MCCollectionSymTypeRelations.isOptionalOrSubType(innerType)) {
       Log.error(OptionalTypeArgumentIsNotOptional.ERROR_CODE + " "
               + String.format(OptionalTypeArgumentIsNotOptional.ERROR_MSG_FORMAT,
               innerType.printFullName()),
