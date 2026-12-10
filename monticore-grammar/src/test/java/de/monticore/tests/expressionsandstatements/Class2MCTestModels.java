@@ -248,6 +248,80 @@ public class Class2MCTestModels {
     );
   }
 
+  /**
+   * Union types are represented as Object in Java,
+   * thus, using their members and passing them as arguments
+   * requires conversion to the expected Java type.
+   */
+  static public Stream<Arguments> getUnionCases() {
+    return Stream.of(
+        getUnionMemberCases(),
+        getUnionOverloadCases(),
+        getUnionFunctionCases()
+    ).flatMap(Function.identity());
+  }
+
+  static protected Stream<Arguments> getUnionMemberCases() {
+    return Stream.of(
+        // fields of the least upper bound;
+        // methods of a union are only resolved if all of its types
+        // share the same symbol, which is not the case with Class2MC
+        Arguments.of("((Car | Ship) Car()).wheels", 4),
+        Arguments.of("(Car | Ship) v = Ship(); v.wheels", 0),
+        Arguments.of("(Car | Ship) v = Car(); v.wheels + 1", 5),
+        Arguments.of("(true ? Car() : Ship()).wheels", 4),
+        Arguments.of("(false ? Car() : Ship()).wheels", 0),
+        // members after narrowing
+        Arguments.of("((Vehicle) (Car | Ship) Ship()).getKind()", "ship"),
+        Arguments.of("((Car) (Car | Ship) Car()).carMethod()", "car only"),
+        Arguments.of("(Car | Ship) v = Car(); v instanceof Car", true),
+        Arguments.of("(Car | Ship) v = Ship(); v instanceof Car", false),
+        Arguments.of(
+            "(Car | Ship) v = Car();"
+                + " typeif v instanceof Car then v.carMethod() else \"other\"",
+            "car only"
+        ),
+        Arguments.of(
+            "(Car | Ship) v = Ship();"
+                + " typeif v instanceof Car then v.wheels + 10 else v.wheels",
+            0
+        )
+    );
+  }
+
+  static protected Stream<Arguments> getUnionOverloadCases() {
+    return Stream.of(
+        // the most specific overload for the union is selected
+        Arguments.of("Overloads.describe(Car())", "Car"),
+        Arguments.of("Overloads.describe((Car | Ship) Car())", "Vehicle"),
+        Arguments.of("(Car | Ship) v = Ship(); Overloads.describe(v)", "Vehicle"),
+        Arguments.of("Overloads.describe(true ? Car() : Ship())", "Vehicle"),
+        Arguments.of("Overloads.describe((Car | String) Car())", "Object"),
+        Arguments.of("Overloads.number((int | long) 1)", "long"),
+        Arguments.of("Overloads.number((int | double) 1)", "double"),
+        Arguments.of("Overloads.number((int | String) 1)", "Object"),
+        Arguments.of("(int | long) n = 1; Overloads.number(n)", "long")
+    );
+  }
+
+  static protected Stream<Arguments> getUnionFunctionCases() {
+    return Stream.of(
+        // lambda parameters of union type
+        Arguments.of("(((Car | Ship) v) -> v.wheels)(Car())", 4),
+        Arguments.of(
+            "(Car | Ship) -> int f = ((Car | Ship) v) -> v.wheels; f(Ship())",
+            0
+        ),
+        // lambdas returning a union
+        Arguments.of("() -> (Car | Ship) f = () -> Car(); f().wheels", 4),
+        Arguments.of(
+            "boolean -> (Car | Ship) f = (boolean b) -> b ? Car() : Ship();"
+                + " f(false).wheels",
+            0
+        )
+    );
+  }
+
   static protected Stream<Arguments> getTypeCastingCases() {
     return Stream.of(
         // first and foremost for MontiArc doing odd stuff

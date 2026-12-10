@@ -70,6 +70,13 @@ public class JavaGenTest extends AbstractJavaGenTest {
     checkValue(modelStr, expectedValue);
   }
 
+  @ParameterizedTest(name = "[{index}] {0}")
+  @MethodSource("de.monticore.tests.expressionsandstatements.Class2MCTestModels#getUnionCases")
+  void testJavaGenUnionVals(String tail, Object expectedValue) {
+    String modelStr = Class2MCTestModels.getModelPrefix() + tail;
+    checkValue(modelStr, expectedValue);
+  }
+
   @Test
   void testAssertStatementFailure() {
     Callable<Object> invoker = compileToCallable("assert false;");

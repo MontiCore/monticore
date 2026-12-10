@@ -25,6 +25,7 @@ import de.se_rwth.commons.Names;
 import de.se_rwth.commons.logging.Log;
 
 import java.util.List;
+import java.util.Optional;
 
 import static de.monticore.codegen.CodeGenSymTypeExpressionConverter.printConverted;
 import static de.monticore.codegen.javagen.SymTypeExpression2JavaConverter.getBoxedJavaTypePrint;
@@ -357,9 +358,7 @@ public class CommonExpressionsJavaGenVisitor
           }
           // something .method(arguments)
           else if (node.getExpression() instanceof ASTFieldAccessExpression fieldAccessExpr) {
-            state.startParentheses();
-            fieldAccessExpr.getExpression().accept(getTraverser());
-            state.endParentheses();
+            printReceiver(fieldAccessExpr.getExpression());
             getPrinter().print(".");
             printTypeArguments(typeArgs);
             getPrinter().print(fieldAccessExpr.getName());
@@ -412,6 +411,31 @@ public class CommonExpressionsJavaGenVisitor
     }
   }
 
+  /**
+   * Prints the object whose member is accessed.
+   * Union types are represented as Object in Java,
+   * thus, a receiver of a union type is converted to its least upper bound,
+   * in which the type checker resolves the member,
+   * e.g., (Car | Ship) -> Vehicle.
+   */
+  protected void printReceiver(ASTExpression receiver) {
+    SymTypeExpression receiverType = normalize(typeOf(receiver));
+    Optional<SymTypeExpression> lub = receiverType.isUnionType()
+        ? SymTypeRelations.leastUpperBound(
+        receiverType.asUnionType().getUnionizedTypeSet())
+        : Optional.empty();
+    state.startParentheses();
+    if (lub.isPresent()) {
+      printConverted(getPrinter(), lub.get(), receiverType,
+          p -> receiver.accept(getTraverser())
+      );
+    }
+    else {
+      receiver.accept(getTraverser());
+    }
+    state.endParentheses();
+  }
+
   protected void printTypeArguments(List<? extends SymTypeExpression> typeArgs) {
     if (!typeArgs.isEmpty()) {
       getPrinter().print("<");
@@ -455,9 +479,7 @@ public class CommonExpressionsJavaGenVisitor
 
     // non-static field/method -> print object
     if (isRelativToObject) {
-      state.startParentheses();
-      node.getExpression().accept(getTraverser());
-      state.endParentheses();
+      printReceiver(node.getExpression());
     }
     // static field/method -> print Type
     else if (isOOElement) {

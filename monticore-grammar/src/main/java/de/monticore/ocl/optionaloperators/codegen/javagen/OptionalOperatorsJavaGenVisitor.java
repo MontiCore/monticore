@@ -34,12 +34,9 @@ import static de.monticore.types3.TypeCheck3.typeOf;
 /**
  * Provides Java code generations for OptionalOperators.
  * <p>
- * The Optional is bound to a pattern variable, e.g.,
- * {@code opt ?< 3} is printed as
+ * To evaluate the Optional exactly once without a lambda,
+ * it is bound to a pattern variable, e.g., {@code opt ?< 3} is printed as
  * {@code ((opt) instanceof Optional<Integer> o && o.isPresent() && (o.get() < 3))}.
- * Thus, the Optional is evaluated exactly once,
- * the right operand is only evaluated if required,
- * and no lambda (requiring effectively final variables) is used.
  */
 public class OptionalOperatorsJavaGenVisitor
     extends OptionalOperatorsInheritanceHandler {
