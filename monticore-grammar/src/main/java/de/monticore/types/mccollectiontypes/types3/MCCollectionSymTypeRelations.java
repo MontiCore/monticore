@@ -5,6 +5,8 @@ import com.google.common.base.Preconditions;
 import de.monticore.types.check.SymTypeExpression;
 import de.monticore.types.check.SymTypeExpressionFactory;
 import de.monticore.types.check.SymTypeOfGenerics;
+import de.monticore.types.mccollectiontypes.types3.util.MCCollectionSymTypeFactory;
+import de.monticore.types3.SymTypeRelations;
 import de.se_rwth.commons.logging.Log;
 
 /**
@@ -52,6 +54,22 @@ public class MCCollectionSymTypeRelations {
 
   protected boolean _isOptional(SymTypeExpression type) {
     return isSpecificCollection(type, "Optional", "java.util.Optional", 1);
+  }
+
+  /**
+   * @param type the SymTypeExpression to check
+   * @return whether it is an Optional or a subtype,
+   *     e.g., a type variable {@code T extends Optional<K>}
+   *     or an intersection {@code Optional<K> & Comparable<T>}
+   */
+  public static boolean isOptionalOrSubType(SymTypeExpression type) {
+    return getDelegate()._isOptionalOrSubType(type);
+  }
+
+  protected boolean _isOptionalOrSubType(SymTypeExpression type) {
+    return isOptional(type) || SymTypeRelations.isSubTypeOf(type,
+        MCCollectionSymTypeFactory.createOptional(
+            SymTypeExpressionFactory.createWildcard()));
   }
 
   public static boolean isMap(SymTypeExpression type) {

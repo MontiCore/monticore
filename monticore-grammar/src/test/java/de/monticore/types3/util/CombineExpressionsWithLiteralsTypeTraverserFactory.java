@@ -34,6 +34,7 @@ import de.monticore.types.mcbasictypes.types3.MCBasicTypesTypeVisitor;
 import de.monticore.types.mccollectiontypes.types3.MCCollectionTypesTypeVisitor;
 import de.monticore.types.mcfullgenerictypes.types3.MCFullGenericTypesTypeVisitor;
 import de.monticore.types.mcfunctiontypes.types3.MCFunctionTypesTypeVisitor;
+import de.monticore.types.mcshortcollectiontypes.types3.MCShortCollectionTypesTypeVisitor;
 import de.monticore.types.mcsimplegenerictypes.types3.MCSimpleGenericTypesTypeVisitor;
 import de.monticore.types.mcstructuraltypes.types3.MCStructuralTypesTypeVisitor;
 import de.monticore.types3.Type4Ast;
@@ -200,6 +201,9 @@ public class CombineExpressionsWithLiteralsTypeTraverserFactory {
     if (visitors.synMCFunctionTypes != null) {
       visitors.synMCFunctionTypes.setType4Ast(type4Ast);
     }
+    if (visitors.synMCShortCollectionTypes != null) {
+      visitors.synMCShortCollectionTypes.setType4Ast(type4Ast);
+    }
     if (visitors.synMCSimpleGenericTypes != null) {
       visitors.synMCSimpleGenericTypes.setType4Ast(type4Ast);
     }
@@ -268,6 +272,7 @@ public class CombineExpressionsWithLiteralsTypeTraverserFactory {
     visitors.synMCCollectionTypes = new MCCollectionTypesTypeVisitor();
     visitors.synMCFullGenericTypes = new MCFullGenericTypesTypeVisitor();
     visitors.synMCFunctionTypes = new MCFunctionTypesTypeVisitor();
+    visitors.synMCShortCollectionTypes = new MCShortCollectionTypesTypeVisitor();
     visitors.synMCSimpleGenericTypes = new MCSimpleGenericTypesTypeVisitor();
     visitors.synMCStructuralTypes = new MCStructuralTypesTypeVisitor();
     visitors.synRegExType = new RegExTypeTypeVisitor();
@@ -299,6 +304,7 @@ public class CombineExpressionsWithLiteralsTypeTraverserFactory {
     visitors.synMCCollectionTypes = new MCCollectionTypesTypeVisitor();
     visitors.synMCFullGenericTypes = new MCFullGenericTypesTypeVisitor();
     visitors.synMCFunctionTypes = new MCFunctionTypesTypeVisitor();
+    visitors.synMCShortCollectionTypes = new MCShortCollectionTypesTypeVisitor();
     visitors.synMCSimpleGenericTypes = new MCSimpleGenericTypesTypeVisitor();
     visitors.synMCStructuralTypes = new MCStructuralTypesTypeVisitor();
     visitors.synRegExType = new RegExTypeTypeVisitor();
@@ -412,6 +418,9 @@ public class CombineExpressionsWithLiteralsTypeTraverserFactory {
     if (visitors.synMCFunctionTypes != null) {
       traverser.add4MCFunctionTypes(visitors.synMCFunctionTypes);
     }
+    if (visitors.synMCShortCollectionTypes != null) {
+      traverser.add4MCShortCollectionTypes(visitors.synMCShortCollectionTypes);
+    }
     if (visitors.synMCSimpleGenericTypes != null) {
       traverser.add4MCSimpleGenericTypes(visitors.synMCSimpleGenericTypes);
     }
@@ -493,6 +502,8 @@ public class CombineExpressionsWithLiteralsTypeTraverserFactory {
     public MCFullGenericTypesTypeVisitor synMCFullGenericTypes;
 
     public MCFunctionTypesTypeVisitor synMCFunctionTypes;
+
+    public MCShortCollectionTypesTypeVisitor synMCShortCollectionTypes;
 
     public MCSimpleGenericTypesTypeVisitor synMCSimpleGenericTypes;
 
