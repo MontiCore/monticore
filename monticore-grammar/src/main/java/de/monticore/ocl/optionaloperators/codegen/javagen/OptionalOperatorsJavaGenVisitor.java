@@ -21,7 +21,6 @@ import de.monticore.ocl.optionaloperators._ast.ASTOptionalSimilarExpression;
 import de.monticore.ocl.optionaloperators._visitor.OptionalOperatorsInheritanceHandler;
 import de.monticore.prettyprint.IndentPrinter;
 import de.monticore.types.check.SymTypeExpression;
-import de.se_rwth.commons.logging.Log;
 
 import static de.monticore.codegen.CodeGenSymTypeExpressionConverter.printConverted;
 import static de.monticore.codegen.javagen.SymTypeExpression2JavaConverter.getBoxedJavaTypePrint;
@@ -66,11 +65,7 @@ public class OptionalOperatorsJavaGenVisitor
    */
   @Override
   public void traverse(ASTOptionalExpressionPrefix node) {
-    Log.error("0xFD2A2 Cannot generate code for the ?: operator,"
-            + " it is not supported yet.",
-        node.get_SourcePositionStart(),
-        node.get_SourcePositionEnd()
-    );
+    state._willBeRemoved_logUnimplemented(node);
   }
 
   @Override
