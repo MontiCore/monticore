@@ -1,4 +1,4 @@
-From e2e438f0fc57b2ea8c66782e706ef8309f5f8f95 Mon Sep 17 00:00:00 2001
+From 16fdff055866307f53bc04c3a08ba2e7aa123fb8 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Alex=20L=C3=BCpges?= <luepges@se-rwth.de>
 Date: Mon, 7 Dec 2026 17:03:59 +0100
 Subject: [PATCH] EMF fix & correct test
@@ -85,5 +85,5 @@ index 0b8510ae2..fca542a9c 100644
  
    static String[] supersubgrammarArgs = {"-" + GRAMMAR,
 -- 
-2.42.0.windows.2
+2.49.0.windows.1
 

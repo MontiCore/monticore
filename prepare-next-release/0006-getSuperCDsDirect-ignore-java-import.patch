@@ -1,4 +1,4 @@
-From a07f6b4f0441b62773b96f8a824215f5e0e08568 Mon Sep 17 00:00:00 2001
+From 55ebad6bb558a63fe090dca4c1c6d7fa90c82616 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Alex=20L=C3=BCpges?= <luepges@se-rwth.de>
 Date: Mon, 7 Dec 2026 10:11:59 +0100
 Subject: [PATCH] getSuperCDsDirect: ignore java import
@@ -33,10 +33,10 @@ index 5bc19f322..b0bef9818 100644
      //determine for every native prod of the original grammar if the super grammar has a prod with the same name
      //if yes then the prod is overridden
 diff --git a/monticore-generator/src/main/java/de/monticore/codegen/cd2java/mill/MillForSuperDecorator.java b/monticore-generator/src/main/java/de/monticore/codegen/cd2java/mill/MillForSuperDecorator.java
-index b0f6bbf0d..a80f7af89 100644
+index 145ee8dbf..f4f398f33 100644
 --- a/monticore-generator/src/main/java/de/monticore/codegen/cd2java/mill/MillForSuperDecorator.java
 +++ b/monticore-generator/src/main/java/de/monticore/codegen/cd2java/mill/MillForSuperDecorator.java
-@@ -172,11 +172,7 @@ public class MillForSuperDecorator extends AbstractCreator<ASTCDCompilationUnit,
+@@ -174,11 +174,7 @@ public class MillForSuperDecorator extends AbstractCreator<ASTCDCompilationUnit,
    protected void calculateOverriddenCds(DiagramSymbol cd, final Collection<String> nativeClasses, Map<DiagramSymbol,
        Collection<CDTypeSymbol>> overridden, Collection<CDTypeSymbol> firstClasses) {
      Map<String, CDTypeSymbol> l = Maps.newLinkedHashMap();
@@ -50,5 +50,5 @@ index b0f6bbf0d..a80f7af89 100644
        Collection<CDTypeSymbol> overriddenSet = Sets.newHashSet();
        for (String className : nativeClasses) {
 -- 
-2.42.0.windows.2
+2.49.0.windows.1
 

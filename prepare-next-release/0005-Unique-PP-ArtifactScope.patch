@@ -1,4 +1,4 @@
-From 1f583fd7c53580ecd4bb085219ba6a5bae9157d8 Mon Sep 17 00:00:00 2001
+From e3b8052a853d7f06f8677bfae6ddcf9190aaa8c5 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Alex=20L=C3=BCpges?= <luepges@se-rwth.de>
 Date: Tue, 24 Nov 2026 08:43:05 +0100
 Subject: [PATCH] Unique PP-ArtifactScope
@@ -18,5 +18,5 @@ index a60e7e8e8..5cff3f603 100644
              .build();
  
 -- 
-2.45.1.windows.1
+2.49.0.windows.1
 
