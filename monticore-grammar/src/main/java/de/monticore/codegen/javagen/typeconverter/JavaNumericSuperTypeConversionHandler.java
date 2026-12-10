@@ -13,8 +13,6 @@ import static de.monticore.types3.SymTypeRelations.isSubTypeOf;
  * Conversions between Java primitive numeric types to their supertypes,
  * e.g, {@code Comparable<Float>}
  *
- * Unions are handled by {@link JavaUnionConversionHandler}.
- * <p>
  * If used, must run after
  * {@link JavaNumericConversionHandler}.
  */
@@ -28,9 +26,6 @@ public class JavaNumericSuperTypeConversionHandler
       SymTypeExpression modelSourceType,
       CodeGenPrintAction sourceExprPrintAction
   ) {
-    if (modelTargetType.isUnionType() || modelSourceType.isUnionType()) {
-      return false;
-    }
     if (
         (
             modelSourceType.isPrimitive() &&

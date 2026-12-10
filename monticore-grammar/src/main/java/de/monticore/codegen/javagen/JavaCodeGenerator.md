@@ -69,8 +69,6 @@ statements ought to be added later in development.
       (Conversion between Object types)
     * [JavaTupleConversionHandler](typeconverter/JavaTupleConversionHandler.java)
       (Conversion between tuples)
-    * [JavaUnionConversionHandler](typeconverter/JavaUnionConversionHandler.java)
-      (Conversion to and from union types)
 * [JavaOperationPrinter](JavaOperationPrinter.java)
   (reusable printer for operators,
   based on several handler that are delegated to)

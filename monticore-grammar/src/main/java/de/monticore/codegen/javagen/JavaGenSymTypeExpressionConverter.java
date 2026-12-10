@@ -9,7 +9,6 @@ import de.monticore.codegen.javagen.typeconverter.JavaNumericSuperTypeConversion
 import de.monticore.codegen.javagen.typeconverter.JavaObjectConversionHandler;
 import de.monticore.codegen.javagen.typeconverter.JavaStringConversionHandler;
 import de.monticore.codegen.javagen.typeconverter.JavaTupleConversionHandler;
-import de.monticore.codegen.javagen.typeconverter.JavaUnionConversionHandler;
 import de.monticore.codegen.typeconverter.TrivialConversionHandler;
 import de.se_rwth.commons.logging.Log;
 
@@ -34,8 +33,7 @@ public class JavaGenSymTypeExpressionConverter
             // rather generic handlers that disregard some specifics
             List.of(
                 new JavaNumericSuperTypeConversionHandler(),
-                new JavaObjectConversionHandler(),
-                new JavaUnionConversionHandler()
+                new JavaObjectConversionHandler()
             )
         )
     );

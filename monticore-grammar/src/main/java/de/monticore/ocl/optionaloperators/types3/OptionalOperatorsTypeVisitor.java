@@ -216,13 +216,11 @@ public class OptionalOperatorsTypeVisitor extends AbstractTypeVisitor
       String errorCode, ASTExpression optNode, SymTypeExpression optType
   ) {
     SymTypeExpression result;
-    // e.g., `Optional<int> | Optional<int>` as the result of `?:`
-    SymTypeExpression optTypeNormalized = SymTypeRelations.normalize(optType);
-    if (optTypeNormalized.isObscureType()) {
+    if (optType.isObscureType()) {
       result = createObscureType();
     }
-    else if (MCCollectionSymTypeRelations.isOptional(optTypeNormalized)) {
-      result = MCCollectionSymTypeRelations.getCollectionElementType(optTypeNormalized);
+    else if (MCCollectionSymTypeRelations.isOptional(optType)) {
+      result = MCCollectionSymTypeRelations.getCollectionElementType(optType);
     }
     else {
       Log.error(errorCode + " expected Optional but got "

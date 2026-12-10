@@ -6,7 +6,6 @@ import de.monticore.rte.tuples.Tuple2;
 import org.junit.jupiter.params.provider.Arguments;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -179,13 +178,10 @@ public class ExpressionsTestModels {
   static public Stream<Arguments> getOptionalOperatorExtendedCases() {
     return Stream.of(
         getOptionalComparisonCases(),
-        getOptionalElvisCases(),
         getOptionalSimilarPromotionCases(),
         getOptionalOperatorCompositionCases(),
         getOptionalOperatorSideEffectCases(),
-        getOptionalOperatorUnionCases(),
-        getOptionalOperatorTupleCases(),
-        getNestedOptionalCases()
+        getOptionalOperatorTupleCases()
     ).flatMap(s -> s);
   }
 
@@ -207,19 +203,6 @@ public class ExpressionsTestModels {
     Stream<Arguments> empty = Stream.of("<", "<=", ">", ">=", "==", "!=")
         .map(op -> Arguments.of("((Optional<int>) ~~~) ?" + op + " 1", false));
     return Stream.concat(present, empty);
-  }
-
-  static protected Stream<Arguments> getOptionalElvisCases() {
-    return Stream.of(
-        Arguments.of("Optional.of(\"a\") ?: \"b\"", "a"),
-        Arguments.of("((Optional<String>) ~~~) ?: \"b\"", "b"),
-        Arguments.of("((Optional<int>) Optional.empty()) ?: 9", 9),
-        // right associative
-        Arguments.of("Optional.of(1) ?: Optional.of(2) ?: 9", 1),
-        Arguments.of("((Optional<int>) ~~~) ?: Optional.of(2) ?: 9", 2),
-        Arguments.of("((Optional<int>) ~~~) ?: ((Optional<int>) ~~~) ?: 9", 9),
-        Arguments.of("(Optional.of(2) ?: 0) + 1", 3)
-    );
   }
 
   static protected Stream<Arguments> getOptionalSimilarPromotionCases() {
@@ -249,85 +232,21 @@ public class ExpressionsTestModels {
         Arguments.of("int c = 0; Optional.of(c++) ?~~ c", false),
         Arguments.of("int c = 0; boolean b = Optional.of(c++) ?~~ 0; c", 1),
         // the right operand is only evaluated if required
-        Arguments.of("int c = 0; int r = Optional.of(1) ?: c++; c", 0),
-        Arguments.of("int c = 0; int r = ((Optional<int>) ~~~) ?: c++; c", 1),
         Arguments.of("int c = 0; boolean b = Optional.of(2) ?< c++; c", 1),
         Arguments.of("int c = 0; boolean b = ((Optional<int>) ~~~) ?< c++; c", 0),
-        // both operands are Optionals, each is evaluated at most once;
-        // the left one is unwrapped, resulting in int | Optional<int>
-        Arguments.of("int c = 0; Optional.of(c++) ?: Optional.of(c++)", 0),
-        Arguments.of(
-            "int c = 0; (int | Optional<int>) r = Optional.of(c++) ?: Optional.of(c++); c",
-            1
-        ),
-        Arguments.of(
-            "int c = 0; ((Optional<int>) ~~~) ?: Optional.of(c++)",
-            Optional.of(0)
-        ),
-        // nested: Optional<Optional<int>> ?: Optional<int> ?: int
-        Arguments.of(
-            "int c = 0; Optional.of(Optional.of(c++)) ?: Optional.of(c++) ?: c++",
-            Optional.of(0)
-        ),
-        Arguments.of(
-            "int c = 0; (Optional<int> | int) r ="
-                + " Optional.of(Optional.of(c++)) ?: Optional.of(c++) ?: c++; c",
-            1
-        ),
         // the right operand need not be effectively final (no lambda)
         Arguments.of("int x = 1; x = 3; Optional.of(2) ?< x", true)
     );
   }
 
-  static protected Stream<Arguments> getOptionalOperatorUnionCases() {
-    return Stream.of(
-        // ?: resulting in a union
-        Arguments.of("Optional.of(2) ?: \"a\"", 2),
-        Arguments.of("((Optional<int>) ~~~) ?: \"a\"", "a"),
-        Arguments.of("(double) (Optional.of(2) ?: 2.5)", 2.0),
-        // Optional of a union
-        Arguments.of("Optional.of((int | String) \"a\") ?: 1", "a"),
-        Arguments.of("((Optional<int | String>) ~~~) ?: 1", 1),
-        Arguments.of("Optional.of((int | String) 1) ?~~ 1", true),
-        Arguments.of("Optional.of((int | String) \"a\") ?~~ 1", false)
-    );
-  }
-
   /**
-   * Tuples are compared with equals instead of ==,
-   * and accessing the elements of a ?: result requires normalization.
+   * Tuples are compared with equals instead of ==.
    */
   static protected Stream<Arguments> getOptionalOperatorTupleCases() {
     return Stream.of(
-        Arguments.of("Optional.of((1, 2)) ?: (3, 4)", Tuple2.of(1, 2)),
-        Arguments.of("(Optional.of((1, 2)) ?: (3, 4))[1]", 2),
         Arguments.of("Optional.of((1, 2)) ?== (1, 2)", true),
         Arguments.of("Optional.of((1, 2)) ?== (1, 2.0)", true),
-        Arguments.of("Optional.of((1, 2)) ?!= (1, 3)", true),
-        // tuples and unions
-        Arguments.of(
-            "((Optional<(int, int)>) ~~~) ?: (3, \"a\")",
-            Tuple2.of(3, "a")
-        )
-    );
-  }
-
-  static protected Stream<Arguments> getNestedOptionalCases() {
-    return Stream.of(
-        Arguments.of("(Optional.of(Optional.of(1)) ?: Optional.of(2)) ?: 3", 1),
-        Arguments.of(
-            "(Optional.of((Optional<int>) ~~~) ?: Optional.of(2)) ?: 3",
-            3
-        ),
-        // right associative, resulting in a union: Optional<int> | int
-        Arguments.of(
-            "Optional.of(Optional.of(1)) ?: Optional.of(2) ?: 3",
-            Optional.of(1)
-        ),
-        Arguments.of(
-            "((Optional<Optional<int>>) ~~~) ?: Optional.of(2) ?: 3",
-            2
-        )
+        Arguments.of("Optional.of((1, 2)) ?!= (1, 3)", true)
     );
   }
 

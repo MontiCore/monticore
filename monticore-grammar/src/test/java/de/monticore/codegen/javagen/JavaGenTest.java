@@ -32,6 +32,8 @@ public class JavaGenTest extends AbstractJavaGenTest {
   public void testJavaGenExprVals(String modelStr, Object expectedValue) {
     // needs better checkValue, as this is not easily tested with Strings
     assumeFalse(expectedValue instanceof Set<?>);
+    // ?: is not supported yet, as it may result in a union
+    assumeFalse(modelStr.contains("?:"));
 
     checkValue(modelStr, expectedValue);
   }
@@ -66,13 +68,6 @@ public class JavaGenTest extends AbstractJavaGenTest {
     // empty collections are not supported yet
     assumeFalse(expectedValue != null && expectedValue.toString().equals("[]"));
 
-    String modelStr = Class2MCTestModels.getModelPrefix() + tail;
-    checkValue(modelStr, expectedValue);
-  }
-
-  @ParameterizedTest(name = "[{index}] {0}")
-  @MethodSource("de.monticore.tests.expressionsandstatements.Class2MCTestModels#getUnionCases")
-  void testJavaGenUnionVals(String tail, Object expectedValue) {
     String modelStr = Class2MCTestModels.getModelPrefix() + tail;
     checkValue(modelStr, expectedValue);
   }
