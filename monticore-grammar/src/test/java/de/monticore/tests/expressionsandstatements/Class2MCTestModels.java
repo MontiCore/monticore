@@ -257,7 +257,8 @@ public class Class2MCTestModels {
     return Stream.of(
         getUnionMemberCases(),
         getUnionOverloadCases(),
-        getUnionFunctionCases()
+        getUnionFunctionCases(),
+        getUnionAssignabilityCases()
     ).flatMap(Function.identity());
   }
 
@@ -319,6 +320,28 @@ public class Class2MCTestModels {
                 + " f(false).wheels",
             0
         )
+    );
+  }
+
+  /**
+   * A value assigned to a union is converted to the union's type
+   * it is a subtype of, or else assignable to,
+   * e.g., 1 -> (Long | String) is stored as Long, not as Integer.
+   */
+  static protected Stream<Arguments> getUnionAssignabilityCases() {
+    return Stream.of(
+        // subtype of a member
+        Arguments.of("(double | String) x = 1; x", 1.0),
+        Arguments.of("(long | String) x = 1; x", 1L),
+        // only assignable to a member
+        Arguments.of("(Integer | String) x = 1; x", 1),
+        Arguments.of("(Long | String) x = 1; x", 1L),
+        Arguments.of("(Long | String) x = 1; (Long) x", 1L),
+        Arguments.of("(Double | String) x = 1; x", 1.0),
+        Arguments.of("(int | String) x = Integer.valueOf(1); x", 1),
+        Arguments.of("(int | String) x = Integer.valueOf(1); (int) x", 1),
+        // normalized to (Double | String), as Long is a subtype of Double
+        Arguments.of("(Long | Double | String) x = 1; x", 1.0)
     );
   }
 

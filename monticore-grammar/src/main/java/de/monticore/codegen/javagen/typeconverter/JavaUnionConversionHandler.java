@@ -5,10 +5,12 @@ import de.monticore.codegen.CodeGenPrintAction;
 import de.monticore.prettyprint.IndentPrinter;
 import de.monticore.types.check.SymTypeExpression;
 
+import java.util.Collection;
 import java.util.List;
 
 import static de.monticore.codegen.CodeGenSymTypeExpressionConverter.printConverted;
 import static de.monticore.types3.SymTypeRelations.box;
+import static de.monticore.types3.SymTypeRelations.isCompatible;
 import static de.monticore.types3.SymTypeRelations.isSubTypeOf;
 
 /**
@@ -59,9 +61,13 @@ public class JavaUnionConversionHandler
 
   /**
    * If the source type is not part of the union,
-   * but a subtype of exactly one of its types,
-   * converts to that type, e.g., int -> (long | String) converts to long.
+   * converts it to the union's type it is assigned to,
+   * e.g., int -> (long | String) converts to long,
+   * and int -> (Long | String) converts to Long.
    * This keeps the value's representation consistent with the union.
+   * The type is the only supertype of the source type in the union,
+   * or else the only type the source type is assignable to.
+   * As unions are normalized, they do not contain subtypes of each other.
    */
   protected void printConvertedToUnionMember(
       IndentPrinter printer,
@@ -69,14 +75,23 @@ public class JavaUnionConversionHandler
       SymTypeExpression modelSourceType,
       CodeGenPrintAction sourceExprPrintAction
   ) {
-    boolean isMember = modelUnionType.asUnionType().getUnionizedTypeSet()
-        .stream().anyMatch(modelSourceType::deepEquals);
-    List<SymTypeExpression> superTypeMembers = modelUnionType.asUnionType()
-        .getUnionizedTypeSet().stream()
+    Collection<SymTypeExpression> members =
+        modelUnionType.asUnionType().getUnionizedTypeSet();
+    boolean isMember = members.stream().anyMatch(modelSourceType::deepEquals);
+    List<SymTypeExpression> superTypeMembers = members.stream()
         .filter(member -> isSubTypeOf(modelSourceType, member))
+        .toList();
+    List<SymTypeExpression> assignableMembers = members.stream()
+        .filter(member -> isCompatible(member, modelSourceType))
         .toList();
     if (!isMember && superTypeMembers.size() == 1) {
       printConverted(printer, superTypeMembers.getFirst(),
+          modelSourceType, sourceExprPrintAction
+      );
+    }
+    else if (!isMember && superTypeMembers.isEmpty()
+        && assignableMembers.size() == 1) {
+      printConverted(printer, assignableMembers.getFirst(),
           modelSourceType, sourceExprPrintAction
       );
     }
