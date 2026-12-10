@@ -11,6 +11,11 @@ import de.se_rwth.commons.logging.Log;
 
 /**
  * Disallows nested optionals, e.g., {@code Optional<Optional<T>>}.
+ * Nested optionals distinguish an empty Optional
+ * from a present Optional containing an empty Optional,
+ * which is rarely intended and hard to understand;
+ * a single Optional suffices.
+ * <p>
  * The check is based on the type of the MCType,
  * thus, it applies independent of how the optionals are written
  * (e.g., {@code Optional<T?>} or {@code T??}
@@ -26,9 +31,9 @@ public class OptionalTypeArgumentIsNotOptional
 
   public static final String ERROR_MSG_FORMAT =
       "The type argument of an Optional must not be an Optional, but is %s."
-          + " Nested optionals add an additional, rarely intended,"
-          + " level of absence (an empty Optional within a present Optional);"
-          + " use a single Optional instead.";
+          + " Nested optionals distinguish an empty Optional"
+          + " from a present Optional containing an empty Optional,"
+          + " which is rarely intended; use a single Optional instead.";
 
   @Override
   public void check(ASTMCType node) {
