@@ -20,12 +20,12 @@ import java.util.Optional;
  * bound type arguments {@code MyComp<Integer>}. This is not representable by Symbols alone, as generic
  * components only have unspecific type parameters ({@code MyComp<T>}.
  */
-public abstract class CompKindExpression {
+public abstract class CompKindExpression implements Comparable<CompKindExpression> {
 
   protected final ComponentTypeSymbol component;
   protected LinkedHashMap<VariableSymbol, ASTSubcomponentArgument> parameterBindings;
   protected List<ASTSubcomponentArgument> arguments;
-  protected Optional<ASTNode> sourceNode;
+  protected SymTypeSourceInfo sourceInfo = new SymTypeSourceInfo();
 
   /**
    * @return a {@code List} of the configuration arguments of this component.
@@ -137,14 +137,14 @@ public abstract class CompKindExpression {
   }
 
   /**
-   * The ast node on which this CompKindExpression is based, if present.
+   * The AST node on which this CompKindExpression is based, if still available.
    * <p>
    * This is ONLY meant to be used to create better log messages!
-   * As CompKindExpressions are moved around, cloned, and modified, it cannot be
-   * assumed that the reference to the AST node holds reliable.
+   * The source is held weakly so a cached expression does not keep its source
+   * node alive.
    */
   public Optional<ASTNode> getSourceNode() {
-    return this.sourceNode;
+    return getSourceInfo().getSourceNode();
   }
 
   /**
@@ -152,13 +152,21 @@ public abstract class CompKindExpression {
    * @see CompKindExpression#getSourceNode
    */
   public void setSourceNode(ASTNode sourceNode) {
-    Preconditions.checkNotNull(sourceNode);
-    this.sourceNode = Optional.of(sourceNode);
+    getSourceInfo()._internal_setSourceNode(Preconditions.checkNotNull(sourceNode));
   }
 
   /** @see CompKindExpression#getSourceNode */
   public void setSourceNodeAbsent() {
-    this.sourceNode = Optional.empty();
+    getSourceInfo()._internal_setSourceNode(null);
+  }
+
+  public SymTypeSourceInfo getSourceInfo() {
+    return sourceInfo;
+  }
+
+  /** Copies provenance when cloning a component type expression. */
+  protected void copySourceInfo(SymTypeSourceInfo sourceInfo) {
+    this.sourceInfo = new SymTypeSourceInfo(sourceInfo);
   }
 
   protected CompKindExpression(ComponentTypeSymbol component) {
@@ -166,7 +174,6 @@ public abstract class CompKindExpression {
     this.component = component;
     this.arguments = new ArrayList<>();
     this.parameterBindings = new LinkedHashMap<>();
-    this.sourceNode = Optional.empty();
   }
 
   public ComponentTypeSymbol getTypeInfo() {
@@ -176,6 +183,36 @@ public abstract class CompKindExpression {
   public abstract String printName();
 
   public abstract String printFullName();
+
+  /**
+   * Orders component types by qualified name, generic form, arity, and then
+   * type arguments. This ordering is not consistent with object identity.
+   */
+  @Override
+  public int compareTo(CompKindExpression other) {
+    int comparison = getTypeInfo().getFullName().compareTo(other.getTypeInfo().getFullName());
+    if (comparison != 0) {
+      return comparison;
+    }
+    comparison = Boolean.compare(isGenericComponentType(), other.isGenericComponentType());
+    if (comparison != 0 || !isGenericComponentType()) {
+      return comparison;
+    }
+
+    List<SymTypeExpression> arguments = asGenericComponentType().getTypeBindingsAsList();
+    List<SymTypeExpression> otherArguments = other.asGenericComponentType().getTypeBindingsAsList();
+    comparison = Integer.compare(arguments.size(), otherArguments.size());
+    if (comparison != 0) {
+      return comparison;
+    }
+    for (int i = 0; i < arguments.size(); i++) {
+      comparison = arguments.get(i).compareTo(otherArguments.get(i));
+      if (comparison != 0) {
+        return comparison;
+      }
+    }
+    return 0;
+  }
 
   /**
    * @return The {@link CompKindExpression} that represents this component's super components. E.g., given
