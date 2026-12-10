@@ -12,6 +12,7 @@ the following language components:
 
 * [`MCBasicTypes`](MCBasicTypes.mc4)
 * [`MCCollectionTypes`](MCCollectionTypes.mc4)
+* [`MCShortCollectionTypes`](MCShortCollectionTypes.mc4)
 * [`MCSimpleGenericTypes`](MCSimpleGenericTypes.mc4)
 * [`MCFullGenericTypes`](MCFullGenericTypes.mc4)
 * [`MCArrayTypes`](MCArrayTypes.mc4)
