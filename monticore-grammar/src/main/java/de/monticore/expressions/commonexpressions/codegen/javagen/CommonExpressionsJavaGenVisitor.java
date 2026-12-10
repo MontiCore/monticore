@@ -286,7 +286,7 @@ public class CommonExpressionsJavaGenVisitor
     node.getExpression().accept(getTraverser());
     state.endParentheses();
 
-    if (typeOf(node.getExpression()).isTupleType()) {
+    if (normalize(typeOf(node.getExpression())).isTupleType()) {
       // Case tuples
       getPrinter().print(".get");
       node.getIndexExpression().accept(getTraverser());

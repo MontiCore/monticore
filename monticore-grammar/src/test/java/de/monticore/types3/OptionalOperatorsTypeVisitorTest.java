@@ -64,6 +64,7 @@ public class OptionalOperatorsTypeVisitorTest extends AbstractTypeVisitorTest {
     checkExpr("varintBoxedOptional ?<= 1", "boolean");
     checkExpr("varintOptional ?>= 1", "boolean");
     checkExpr("varintBoxedOptional ?>= 1", "boolean");
+    checkExpr("(varintOptionalOptional ?: varintOptional) ?< 1", "boolean");
     checkExpr("varintOptional ?< 1", "boolean");
     checkExpr("varintBoxedOptional ?< 1", "boolean");
     checkExpr("varintOptional ?> 1", "boolean");
@@ -72,6 +73,7 @@ public class OptionalOperatorsTypeVisitorTest extends AbstractTypeVisitorTest {
     checkExpr("varintBoxedOptional ?== 1", "boolean");
     checkExpr("varintOptional ?!= 1", "boolean");
     checkExpr("varintBoxedOptional ?!= 1", "boolean");
+    checkExpr("(varintOptionalOptional ?: varintOptional) ?== 1", "boolean");
   }
 
   @Test

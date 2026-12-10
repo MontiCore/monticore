@@ -3,6 +3,8 @@ package de.monticore.ocl.optionaloperators.codegen.javagen;
 
 import com.google.common.base.Preconditions;
 import de.monticore.ast.ASTNode;
+import de.monticore.codegen.CodeGenOperationPrinter;
+import de.monticore.codegen.CodeGenPrintAction;
 import de.monticore.codegen.javagen.JavaGenVisitorState;
 import de.monticore.codegen.util.Node2Name;
 import de.monticore.expressions.expressionsbasis._ast.ASTExpression;
@@ -21,14 +23,23 @@ import de.monticore.prettyprint.IndentPrinter;
 import de.monticore.types.check.SymTypeExpression;
 
 import static de.monticore.codegen.CodeGenSymTypeExpressionConverter.printConverted;
+import static de.monticore.codegen.javagen.SymTypeExpression2JavaConverter.getBoxedJavaTypePrint;
+import static de.monticore.codegen.javagen.SymTypeExpression2JavaConverter.getJavaTypePrint;
+import static de.monticore.types.mccollectiontypes.types3.MCCollectionSymTypeRelations.getCollectionElementType;
 import static de.monticore.types.mccollectiontypes.types3.MCCollectionSymTypeRelations.isOptional;
-import static de.monticore.types.mccollectiontypes.types3.util.MCCollectionSymTypeFactory.createOptional;
-import static de.monticore.types3.SymTypeRelations.isBoolean;
+import static de.monticore.types3.SymTypeRelations.box;
 import static de.monticore.types3.SymTypeRelations.normalize;
 import static de.monticore.types3.TypeCheck3.typeOf;
 
 /**
- * Provides Java code generations for OptionalOperators
+ * Provides Java code generations for OptionalOperators.
+ * <p>
+ * The Optional is bound to a pattern variable, e.g.,
+ * {@code opt ?< 3} is printed as
+ * {@code ((opt) instanceof Optional<Integer> o && o.isPresent() && (o.get() < 3))}.
+ * Thus, the Optional is evaluated exactly once,
+ * the right operand is only evaluated if required,
+ * and no lambda (requiring effectively final variables) is used.
  */
 public class OptionalOperatorsJavaGenVisitor
     extends OptionalOperatorsInheritanceHandler {
@@ -45,156 +56,216 @@ public class OptionalOperatorsJavaGenVisitor
 
   @Override
   public void traverse(ASTOptionalEmptyExpression node) {
-    getPrinter().print("java.util.Optional.empty()");
+    SymTypeExpression optType = normalize(typeOf(node));
+    getPrinter().print("java.util.Optional.<");
+    getPrinter().print(getBoxedJavaTypePrint(getCollectionElementType(optType)));
+    getPrinter().print(">empty()");
   }
 
   @Override
   public void traverse(ASTOptionalExpressionPrefix node) {
     SymTypeExpression exprType = normalize(typeOf(node));
-    SymTypeExpression leftType = normalize(typeOf(node.getLeft()));
+    SymTypeExpression optType = normalize(typeOf(node.getLeft()));
     SymTypeExpression rightType = normalize(typeOf(node.getRight()));
+    String optVarName = getOptionalVarName(node);
 
-    // left side as Optional
+    // (opt instanceof Optional<T> o && o.isPresent() ? (o.get()) : (right))
+    state.startParentheses();
+    printIsPresent(node.getLeft(), optType, optVarName);
+    getPrinter().print(" ? ");
     state.startParentheses();
     printConverted(
         getPrinter(),
-        createOptional(exprType),
-        leftType,
-        p -> node.getLeft().accept(getTraverser())
+        exprType,
+        getCollectionElementType(optType),
+        p -> printOptionalValue(p, optType, optVarName)
     );
-    getPrinter().println();
-    getPrinter().indent();
-    // right side
-    getPrinter().print(".orElseGet(() -> ");
+    state.endParentheses();
+    getPrinter().print(" : ");
+    state.startParentheses();
     printConverted(
         getPrinter(),
         exprType,
         rightType,
         p -> node.getRight().accept(getTraverser())
     );
-    getPrinter().print(")");
-    getPrinter().unindent();
-    getPrinter().println();
+    state.endParentheses();
     state.endParentheses();
   }
 
   @Override
   public void traverse(ASTOptionalLessEqualExpression node) {
-    printOptionalFirstParameterComparison(node.getLeft(), node.getRight(), "<=");
+    printOptionalOperation(node, node.getLeft(), node.getRight(),
+        CodeGenOperationPrinter::printLessEqual
+    );
   }
 
   @Override
   public void traverse(ASTOptionalGreaterEqualExpression node) {
-    printOptionalFirstParameterComparison(node.getLeft(), node.getRight(), ">=");
+    printOptionalOperation(node, node.getLeft(), node.getRight(),
+        CodeGenOperationPrinter::printGreaterEqual
+    );
   }
 
   @Override
   public void traverse(ASTOptionalLessThanExpression node) {
-    printOptionalFirstParameterComparison(node.getLeft(), node.getRight(), "<");
+    printOptionalOperation(node, node.getLeft(), node.getRight(),
+        CodeGenOperationPrinter::printLessThan
+    );
   }
 
   @Override
   public void traverse(ASTOptionalGreaterThanExpression node) {
-    printOptionalFirstParameterComparison(node.getLeft(), node.getRight(), ">");
+    printOptionalOperation(node, node.getLeft(), node.getRight(),
+        CodeGenOperationPrinter::printGreaterThan
+    );
   }
 
   @Override
   public void traverse(ASTOptionalEqualsExpression node) {
-    getPrinter().print("(");
-    node.getLeft().accept(getTraverser());
-    getPrinter().print(".map(");
-    getPrinter().print(getVarName(node));
-    getPrinter().print(" -> ");
-    getPrinter().print(getVarName(node));
-    getPrinter().print(".equals(");
-    node.getRight().accept(getTraverser());
-    getPrinter().print(")).orElse(false))");
+    printOptionalOperation(node, node.getLeft(), node.getRight(),
+        CodeGenOperationPrinter::printEquals
+    );
   }
 
   @Override
   public void traverse(ASTOptionalNotEqualsExpression node) {
-    getPrinter().print("(");
-    node.getLeft().accept(getTraverser());
-    getPrinter().print(".map(");
-    getPrinter().print(getVarName(node));
-    getPrinter().print(" -> !");
-    getPrinter().print(getVarName(node));
-    getPrinter().print(".equals(");
-    node.getRight().accept(getTraverser());
-    getPrinter().print(")).orElse(false))");
-  }
-
-  protected void printOptionalFirstParameterComparison(
-      de.monticore.expressions.expressionsbasis._ast.ASTExpression left,
-      de.monticore.expressions.expressionsbasis._ast.ASTExpression right,
-      String operator
-  ) {
-    getPrinter().print("(");
-    left.accept(getTraverser());
-    getPrinter().print(".map(");
-    getPrinter().print(getVarName(left));
-    getPrinter().print(" -> ");
-    getPrinter().print(getVarName(left));
-    getPrinter().print(" ");
-    getPrinter().print(operator);
-    getPrinter().print(" ");
-    state.startParentheses();
-    right.accept(getTraverser());
-    state.endParentheses();
-    getPrinter().print(").orElse(false))");
+    printOptionalOperation(node, node.getLeft(), node.getRight(),
+        CodeGenOperationPrinter::printNotEquals
+    );
   }
 
   @Override
   public void traverse(ASTOptionalSimilarExpression node) {
-    ASTExpression leftExpr = node.getLeft();
-    ASTExpression rightExpr = node.getRight();
-    SymTypeExpression leftType = typeOf(node.getLeft());
-    typeOf(node.getRight());
-    Preconditions.checkState(isBoolean(typeOf(node)));
-    Preconditions.checkState(isOptional(leftType));
-    state.startParentheses();
-    leftExpr.accept(getTraverser());
-    state.endParentheses();
-    getPrinter().print(".isPresent() && ");
-
-    state.startParentheses();
-    leftExpr.accept(getTraverser());
-    state.endParentheses();
-    getPrinter().print(".get()");
-    getPrinter().print(".equals(");
-    rightExpr.accept(getTraverser());
-    getPrinter().print(")");
+    printOptionalSimilarity(node, node.getLeft(), node.getRight(), false);
   }
 
   @Override
   public void traverse(ASTOptionalNotSimilarExpression node) {
-    state.startParentheses();
-    ASTExpression leftExpr = node.getLeft();
-    ASTExpression rightExpr = node.getRight();
-    SymTypeExpression leftType = typeOf(node.getLeft());
-    typeOf(node.getRight());
-    Preconditions.checkState(isBoolean(typeOf(node)));
-    Preconditions.checkState(isOptional(leftType));
-    state.startParentheses();
-    leftExpr.accept(getTraverser());
-    state.endParentheses();
-    getPrinter().print(".isPresent() && !");
+    printOptionalSimilarity(node, node.getLeft(), node.getRight(), true);
+  }
+
+  /**
+   * prints {@code opt OP right} as
+   * {@code (opt instanceof Optional<T> o && o.isPresent() && (o.get() OP right))}
+   */
+  protected void printOptionalOperation(
+      ASTExpression node,
+      ASTExpression optExpr,
+      ASTExpression rightExpr,
+      BinaryOperationPrinter operationPrinter
+  ) {
+    SymTypeExpression exprType = normalize(typeOf(node));
+    SymTypeExpression optType = normalize(typeOf(optExpr));
+    SymTypeExpression rightType = normalize(typeOf(rightExpr));
+    String optVarName = getOptionalVarName(node);
 
     state.startParentheses();
-    leftExpr.accept(getTraverser());
+    printIsPresent(optExpr, optType, optVarName);
+    getPrinter().print(" && ");
+    state.startParentheses();
+    operationPrinter.print(
+        getPrinter(),
+        exprType,
+        getCollectionElementType(optType),
+        rightType,
+        p -> printOptionalValue(p, optType, optVarName),
+        p -> rightExpr.accept(getTraverser())
+    );
     state.endParentheses();
-    getPrinter().print(".get()");
+    state.endParentheses();
+  }
 
-    // is equals enough?
-    getPrinter().print(".equals(");
+  /**
+   * prints {@code opt ?~~ right} as
+   * {@code (opt instanceof Optional<T> o && o.isPresent() && Objects.equals(o.get(), right))}.
+   * As the values are boxed, they are only equal if they have the same type.
+   */
+  protected void printOptionalSimilarity(
+      ASTExpression node,
+      ASTExpression optExpr,
+      ASTExpression rightExpr,
+      boolean negated
+  ) {
+    SymTypeExpression optType = normalize(typeOf(optExpr));
+    String optVarName = getOptionalVarName(node);
+
+    state.startParentheses();
+    printIsPresent(optExpr, optType, optVarName);
+    getPrinter().print(" && ");
+    if (negated) {
+      getPrinter().print("!");
+    }
+    getPrinter().print("java.util.Objects.equals(");
+    getPrinter().print(optVarName);
+    getPrinter().print(".get(), ");
     rightExpr.accept(getTraverser());
     getPrinter().print(")");
     state.endParentheses();
   }
 
-  // helper
+  // Helper
 
-  protected String getVarName(ASTNode node) {
+  /**
+   * prints {@code (opt) instanceof Optional<T> o && o.isPresent()},
+   * binding the Optional to a (pattern) variable.
+   */
+  protected void printIsPresent(
+      ASTExpression optExpr,
+      SymTypeExpression optType,
+      String optVarName
+  ) {
+    Preconditions.checkState(isOptional(optType));
+    state.startParentheses();
+    optExpr.accept(getTraverser());
+    state.endParentheses();
+    getPrinter().print(" instanceof ");
+    getPrinter().print(getJavaTypePrint(optType));
+    getPrinter().print(" ");
+    getPrinter().print(optVarName);
+    getPrinter().print(" && ");
+    getPrinter().print(optVarName);
+    getPrinter().print(".isPresent()");
+  }
+
+  /**
+   * prints the value of the Optional bound by {@link #printIsPresent},
+   * as an expression of the Optional's element type (e.g., unboxed).
+   */
+  protected void printOptionalValue(
+      IndentPrinter printer,
+      SymTypeExpression optType,
+      String optVarName
+  ) {
+    SymTypeExpression elemType = getCollectionElementType(optType);
+    CodeGenPrintAction printGet = p -> p.print(optVarName + ".get()");
+    if (elemType.isPrimitive()) {
+      printConverted(printer, elemType, box(elemType), printGet);
+    }
+    else {
+      printGet.print(printer);
+    }
+  }
+
+  /**
+   * @return the name of the (pattern) variable the Optional is bound to
+   */
+  protected String getOptionalVarName(ASTNode node) {
     return "var_" + Node2Name.getName(node);
   }
+
+  /**
+   * a binary operation printer of {@link CodeGenOperationPrinter},
+   * e.g., {@link CodeGenOperationPrinter#printLessThan}
+   */
+  @FunctionalInterface
+  protected interface BinaryOperationPrinter {
+    void print(
+        IndentPrinter printer, SymTypeExpression resultType,
+        SymTypeExpression leftType, SymTypeExpression rightType,
+        CodeGenPrintAction leftExprPrintAction,
+        CodeGenPrintAction rightExprPrintAction
+    );
+  }
+
 }

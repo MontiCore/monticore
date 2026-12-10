@@ -43,6 +43,12 @@ public class JavaGenTest extends AbstractJavaGenTest {
   }
 
   @ParameterizedTest(name = "[{index}] {0}")
+  @MethodSource("de.monticore.tests.expressionsandstatements.ExpressionsTestModels#getOptionalOperatorExtendedCases")
+  public void testJavaGenOptionalOperatorExtendedVals(String modelStr, Object expectedValue) {
+    checkValue(modelStr, expectedValue);
+  }
+
+  @ParameterizedTest(name = "[{index}] {0}")
   @MethodSource("de.monticore.tests.expressionsandstatements.StatementsTestModels#getStatementCases")
   public void testJavaGenStatementVals(String modelStr, Object expectedValue) {
     // recursive function definition currently not supported

@@ -5,6 +5,7 @@ import de.monticore.rte.tuples.Tuple2;
 import org.junit.jupiter.params.provider.Arguments;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -169,6 +170,179 @@ public class ExpressionsTestModels {
         Arguments.of("Optional.of(2) ?!~ 3", true),
         Arguments.of("Optional.of(2) ?!~ \"2\"", true),
         Arguments.of("((Optional<int>)Optional.empty()) ?!~ 2", false)
+    );
+  }
+
+  static public Stream<Arguments> getOptionalOperatorExtendedCases() {
+    return Stream.of(
+        getOptionalComparisonBoundaryCases(),
+        getOptionalElvisCases(),
+        getOptionalEqualityPromotionCases(),
+        getOptionalOperatorCompositionCases(),
+        getOptionalOperatorVariableCases(),
+        getOptionalOperatorEvaluationCases(),
+        getOptionalOperatorUnionCases(),
+        getOptionalOperatorTupleCases(),
+        getNestedOptionalCases()
+    ).flatMap(s -> s);
+  }
+
+  static protected Stream<Arguments> getOptionalComparisonBoundaryCases() {
+    return Stream.of(
+        Arguments.of("Optional.of(2) ?< 2", false),
+        Arguments.of("Optional.of(2) ?<= 2", true),
+        Arguments.of("Optional.of(2) ?> 1", true),
+        Arguments.of("Optional.of(2) ?> 2", false),
+        Arguments.of("Optional.of(2) ?>= 3", false),
+        Arguments.of("Optional.of(2) ?== 3", false),
+        Arguments.of("Optional.of(2) ?!= 3", true),
+        Arguments.of("Optional.of(2) ?< 2.5", true),
+        Arguments.of("((Optional<int>)Optional.empty()) ?<= 1", false),
+        Arguments.of("((Optional<int>)Optional.empty()) ?> 1", false),
+        Arguments.of("((Optional<int>)Optional.empty()) ?>= 1", false),
+        Arguments.of("((Optional<int>)Optional.empty()) ?== 1", false),
+        Arguments.of("((Optional<int>)Optional.empty()) ?!= 1", false)
+    );
+  }
+
+  static protected Stream<Arguments> getOptionalElvisCases() {
+    return Stream.of(
+        Arguments.of("Optional.of(\"a\") ?: \"b\"", "a"),
+        Arguments.of("((Optional<String>)Optional.empty()) ?: \"b\"", "b"),
+        // right associative
+        Arguments.of("Optional.of(1) ?: Optional.of(2) ?: 9", 1),
+        Arguments.of("((Optional<int>)Optional.empty()) ?: Optional.of(2) ?: 9", 2),
+        Arguments.of(
+            "((Optional<int>)Optional.empty()) ?: ((Optional<int>)Optional.empty()) ?: 9",
+            9
+        ),
+        Arguments.of("(Optional.of(2) ?: 0) + 1", 3),
+        Arguments.of("Optional<int> o = ~~~; o ?: 3", 3),
+        Arguments.of("((Optional<int>) ~~~) ?: 3", 3)
+    );
+  }
+
+  static protected Stream<Arguments> getOptionalEqualityPromotionCases() {
+    return Stream.of(
+        // ?== and ?!= compare like == and !=
+        Arguments.of("Optional.of(2) ?== 2L", true),
+        Arguments.of("Optional.of(2) ?== 2.0", true),
+        Arguments.of("Optional.of(2.0) ?== 2", true),
+        Arguments.of("Optional.of(2) ?!= 2L", false),
+        Arguments.of("Optional.of(2) ?!= 2.0", false),
+        // ?~~ and ?!~ require the same actual type
+        Arguments.of("Optional.of(2) ?~~ 2L", false),
+        Arguments.of("Optional.of(2) ?!~ 2L", true)
+    );
+  }
+
+  static protected Stream<Arguments> getOptionalOperatorCompositionCases() {
+    return Stream.of(
+        Arguments.of("(Optional.of(2) ?< 3) && (Optional.of(2) ?> 1)", true),
+        Arguments.of("(Optional.of(2) ?== 2) ? 1 : 0", 1),
+        Arguments.of("!(Optional.of(2) ?~~ 3)", true),
+        // nested optional operators
+        Arguments.of("Optional.of(true) ?== (Optional.of(2) ?< 3)", true),
+        Arguments.of("Optional.of(2) ?< ((Optional.of(3) ?> 1) ? 5 : 0)", true)
+    );
+  }
+
+  static protected Stream<Arguments> getOptionalOperatorVariableCases() {
+    return Stream.of(
+        // variable names that may be used internally by the generator
+        Arguments.of("int v = 3; Optional.of(2) ?< v", true),
+        Arguments.of("int v = 2; Optional.of(2) ?== v", true),
+        // variables that are reassigned
+        Arguments.of("int x = 1; x = 3; Optional.of(2) ?< x", true),
+        Arguments.of("int x = 1; x = 2; Optional.of(2) ?== x", true),
+        Arguments.of("int x = 1; x = 9; ((Optional<int>)Optional.empty()) ?: x", 9)
+    );
+  }
+
+  static protected Stream<Arguments> getOptionalOperatorEvaluationCases() {
+    return Stream.of(
+        // the left operand is evaluated exactly once
+        Arguments.of("int c = 0; Optional.of(c++) ?~~ 0", true),
+        Arguments.of("int c = 0; boolean b = Optional.of(c++) ?~~ 0; c", 1),
+        Arguments.of("int c = 0; Optional.of(c++) ?!~ 1", true),
+        Arguments.of("int c = 0; boolean b = Optional.of(c++) ?!~ 1; c", 1),
+        // the right operand is only evaluated if the left one is (not) present
+        Arguments.of("int c = 0; int r = Optional.of(1) ?: c++; c", 0),
+        Arguments.of("int c = 0; int r = ((Optional<int>)Optional.empty()) ?: c++; c", 1),
+        Arguments.of("int c = 0; boolean b = Optional.of(2) ?< c++; c", 1),
+        Arguments.of("int c = 0; boolean b = ((Optional<int>)Optional.empty()) ?< c++; c", 0),
+        Arguments.of("int c = 0; boolean b = Optional.of(2) ?== c++; c", 1),
+        Arguments.of("int c = 0; boolean b = ((Optional<int>)Optional.empty()) ?== c++; c", 0)
+    );
+  }
+
+  static protected Stream<Arguments> getOptionalOperatorUnionCases() {
+    return Stream.of(
+        // ?: resulting in a union
+        Arguments.of("Optional.of(2) ?: \"a\"", 2),
+        Arguments.of("((Optional<int>)Optional.empty()) ?: \"a\"", "a"),
+        Arguments.of("(double) (Optional.of(2) ?: 2.5)", 2.0),
+        Arguments.of("(double) (((Optional<int>)Optional.empty()) ?: 2.5)", 2.5),
+        // Optional of a union
+        Arguments.of("Optional<int | String> o = Optional.of(\"a\"); o ?: 1", "a"),
+        Arguments.of("Optional<int | String> o = Optional.empty(); o ?: 1", 1),
+        Arguments.of("Optional<int | String> o = Optional.of(1); o ?~~ 1", true),
+        Arguments.of("Optional<int | String> o = Optional.of(\"a\"); o ?~~ 1", false),
+        Arguments.of("Optional<int | String> o = Optional.of(\"a\"); o ?~~ \"a\"", true)
+    );
+  }
+
+  static protected Stream<Arguments> getOptionalOperatorTupleCases() {
+    return Stream.of(
+        // Optional of a tuple
+        Arguments.of("Optional.of((1, 2)) ?: (3, 4)", Tuple2.of(1, 2)),
+        Arguments.of("Optional<(int, int)> o = Optional.empty(); o ?: (3, 4)", Tuple2.of(3, 4)),
+        Arguments.of("(Optional.of((1, 2)) ?: (3, 4))[1]", 2),
+        Arguments.of("Optional.of((1, 2)) ?== (1, 2)", true),
+        Arguments.of("Optional.of((1, 2)) ?== (1, 3)", false),
+        Arguments.of("Optional.of((1, 2)) ?!= (1, 3)", true),
+        Arguments.of("Optional.of((1, 2)) ?== (1, 2.0)", true),
+        Arguments.of("Optional.of((1, 2)) ?~~ (1, 2)", true),
+        // tuple of Optionals
+        Arguments.of("(Optional.of(1), 2)[0] ?: 9", 1),
+        Arguments.of("((Optional<int>)Optional.empty(), 2)[0] ?: 9", 9),
+        Arguments.of("(Optional.of(1), 2)[0] ?< 2", true),
+        // tuples and unions
+        Arguments.of("Optional.of((1, 2)) ?: (3, \"a\")", Tuple2.of(1, 2)),
+        Arguments.of(
+            "Optional<(int, int)> o = Optional.empty(); o ?: (3, \"a\")",
+            Tuple2.of(3, "a")
+        ),
+        Arguments.of(
+            "Optional<(int | String, int)> o = Optional.empty(); o ?: (2, 3)",
+            Tuple2.of(2, 3)
+        )
+    );
+  }
+
+  static protected Stream<Arguments> getNestedOptionalCases() {
+    return Stream.of(
+        Arguments.of(
+            "Optional<Optional<int>> oo = Optional.of(Optional.of(1)); (oo ?: Optional.of(2)) ?: 3",
+            1
+        ),
+        Arguments.of(
+            "Optional<Optional<int>> oo = Optional.of(Optional.empty()); (oo ?: Optional.of(2)) ?: 3",
+            3
+        ),
+        Arguments.of(
+            "Optional<Optional<int>> oo = Optional.of(Optional.of(1)); (oo ?: Optional.of(2)) ?== 1",
+            true
+        ),
+        // right associative, resulting in a union: Optional<int> | int
+        Arguments.of(
+            "Optional<Optional<int>> oo = Optional.of(Optional.of(1)); oo ?: Optional.of(2) ?: 3",
+            Optional.of(1)
+        ),
+        Arguments.of(
+            "Optional<Optional<int>> oo = Optional.empty(); oo ?: Optional.of(2) ?: 3",
+            2
+        )
     );
   }
 
