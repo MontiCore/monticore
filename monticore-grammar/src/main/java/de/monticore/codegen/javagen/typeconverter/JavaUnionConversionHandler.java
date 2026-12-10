@@ -14,6 +14,8 @@ import static de.monticore.types3.SymTypeRelations.isSubTypeOf;
 /**
  * Conversions to and from union types.
  * Union types are represented as {@link Object} in Java.
+ * While a more specific Type can often be chosen,
+ * it is not needed.
  * <p>
  * One of the last Type converters in order of priority.
  */
