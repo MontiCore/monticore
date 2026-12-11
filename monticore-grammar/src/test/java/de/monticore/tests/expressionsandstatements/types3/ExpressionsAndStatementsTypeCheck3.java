@@ -17,6 +17,9 @@ import de.monticore.regex.regextype.types3.RegExTypeTypeVisitor;
 import de.monticore.siunit.siunitliterals.types3.SIUnitLiteralsTypeVisitor;
 import de.monticore.siunit.siunittypes4computing.types3.SIUnitTypes4ComputingTypeVisitor;
 import de.monticore.siunit.siunittypes4math.types3.SIUnitTypes4MathTypeVisitor;
+import de.monticore.temporal.detemporals.types3.DETemporalsTypeVisitor;
+import de.monticore.temporal.escapedtemporalliterals.types3.EscapedTemporalLiteralsTypeVisitor;
+import de.monticore.temporal.isotemporals.types3.ISOTemporalsTypeVisitor;
 import de.monticore.tests.expressionsandstatements.ExpressionsAndStatementsMill;
 import de.monticore.tests.expressionsandstatements._visitor.ExpressionsAndStatementsTraverser;
 import de.monticore.types.mcarraytypes.types3.MCArrayTypesTypeVisitor;
@@ -69,6 +72,19 @@ public class ExpressionsAndStatementsTypeCheck3 extends MapBasedTypeCheck3 {
     SIUnitLiteralsTypeVisitor visSIUnitLiterals = new SIUnitLiteralsTypeVisitor();
     visSIUnitLiterals.setType4Ast(type4Ast);
     traverser.add4SIUnitLiterals(visSIUnitLiterals);
+
+    DETemporalsTypeVisitor visDETemporals = new DETemporalsTypeVisitor();
+    visDETemporals.setType4Ast(type4Ast);
+    traverser.add4DETemporals(visDETemporals);
+
+    ISOTemporalsTypeVisitor visISOTemporals = new ISOTemporalsTypeVisitor();
+    visISOTemporals.setType4Ast(type4Ast);
+    traverser.add4ISOTemporals(visISOTemporals);
+
+    EscapedTemporalLiteralsTypeVisitor visEscapedTemporalLiterals =
+        new EscapedTemporalLiteralsTypeVisitor();
+    visEscapedTemporalLiterals.setType4Ast(type4Ast);
+    traverser.add4EscapedTemporalLiterals(visEscapedTemporalLiterals);
 
     // Expressions
 
