@@ -13,7 +13,7 @@ dependencies {
   testImplementation "org.junit.jupiter:junit-jupiter-api:$junit_version"
   testImplementation "org.junit.jupiter:junit-jupiter-engine:$junit_version"
   testRuntimeOnly "org.junit.platform:junit-platform-launcher:$junit_version"
-  testImplementation "org.apache.groovy:groovy:4.0.2"
+  testImplementation "org.apache.groovy:groovy:$groovy_version"
 }
 
 description = 'MontiCore: EMF Runtime Environment'
