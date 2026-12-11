@@ -45,7 +45,10 @@ configurations {
 
 dependencies {
     implementation "de.monticore:monticore-grammar:$previous_mc_version"
-    implementation "de.se_rwth.commons:se-commons-groovy:$previous_se_commons_version"
+    implementation("de.se_rwth.commons:se-commons-groovy:$previous_se_commons_version") {
+        // 7.9.0 requests jline:3.x:jdk8, which clashes with jline:4.x:jdk11 of the current se-commons
+        exclude group: 'org.jline', module: 'jline'
+    }
     implementation "de.se_rwth.commons:se-commons-logging:$previous_se_commons_version"
     implementation "de.se_rwth.commons:se-commons-gradle:$se_commons_version" // use the current version here
 
