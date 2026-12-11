@@ -3,11 +3,13 @@ package de.monticore.interpreter;
 
 import de.monticore.interpreter.util.InterpreterAccess4Tests;
 import de.monticore.runtime.junit.AbstractMCTest;
+import de.monticore.runtime.junit.MCAssertions;
 import de.monticore.symbols.basicsymbols.BasicSymbolsMill;
 import de.monticore.symbols.basicsymbols._symboltable.IBasicSymbolsGlobalScope;
 import de.monticore.symbols.basicsymbols._symboltable.VariableSymbol;
 import de.monticore.symbols.util.Class2MCTestUtil;
 import de.monticore.temporals.MCPeriod;
+import de.monticore.tests.expressionsandstatements.ExpressionsAndStatementsMill;
 import de.monticore.tests.expressionsandstatements.TestExpressionsAndStatementsTool;
 import de.monticore.tests.expressionsandstatements._ast.ASTBehaviorInput;
 import de.monticore.types3.temporal.TemporalSymTypeFactory;
@@ -15,7 +17,9 @@ import de.monticore.values.MCValue;
 import de.monticore.values.MCValueObject;
 import de.se_rwth.commons.logging.LogStub;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -24,8 +28,7 @@ import java.time.temporal.ChronoUnit;
 
 import static de.monticore.types.check.DefsTypeBasic.variable;
 import static de.monticore.types3.util.DefsTypesForTests.inScope;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assertions.*;
 
 public abstract class AbstractInterpreterTest extends AbstractMCTest {
 
@@ -38,7 +41,11 @@ public abstract class AbstractInterpreterTest extends AbstractMCTest {
     TestExpressionsAndStatementsTool.initLanguage();
     Class2MCTestUtil.initializeClass2MC4OOSymbols();
 
-    // create Temporal variables for testing
+    addTemporalVarsToInterpreter();
+  }
+
+  @Deprecated() // see testTemporalParserFails() below
+  public void addTemporalVarsToInterpreter() {
     IBasicSymbolsGlobalScope globalScope = BasicSymbolsMill.globalScope();
     VariableSymbol varSymTime = variable("localTime", TemporalSymTypeFactory.createDayTime());
     VariableSymbol varSymDate = variable("localDate", TemporalSymTypeFactory.createTimePoint());
@@ -60,6 +67,14 @@ public abstract class AbstractInterpreterTest extends AbstractMCTest {
      Period.of(2, 2, 2),
      Duration.of(2, ChronoUnit.HOURS)))
     );
+  }
+
+  /* TODO Remove once parser can handle this. Delete addTemporalVarsToInterpreter
+      and replace existing tests in ExpressionsTestModels accordingly. */
+  @Test
+  public void testTemporalParserFails() throws IOException {
+    ExpressionsAndStatementsMill.parser().parse_String("d\"1999-12-30\" >= d\"1999-12-12\"");
+    MCAssertions.assertHasFindingStartingWith("no viable alternative");
   }
 
   /**
