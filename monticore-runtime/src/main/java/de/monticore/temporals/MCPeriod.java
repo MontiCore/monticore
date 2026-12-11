@@ -12,6 +12,7 @@ import static java.time.ZoneOffset.UTC;
 /**
  * This class combines the {@link Period} and {@link Duration} types. <br>
  * An {@link MCPeriod} can store year, month, day, seconds, and nanoseconds.
+ * Also provides comparison operators to enable comparing (non-ambiguous) timespans.
  */
 public class MCPeriod implements TemporalAmount {
   /** Used to store (context-dependent) year, month, and day */
@@ -185,13 +186,14 @@ public class MCPeriod implements TemporalAmount {
    * If the comparison is context-dependent (e.g. {@code P1M < P30D}), returns {@code false}.
    */
   public boolean lessThan(MCPeriod other) {
-    MCPeriod normalThis = this.normalizedMax();
-    MCPeriod normalOther = other.normalizedMin();
+    MCPeriod normalThis = this.getExtreme(true);
+    MCPeriod normalOther = other.getExtreme(false);
 
     if (this.lessEqual(normalOther)) {
       return normalThis.period.toTotalMonths() < normalOther.period.toTotalMonths()
           || normalThis.period.getDays() < normalOther.period.getDays()
-          || normalThis.duration.toSeconds() < normalOther.duration.toSeconds();
+          || normalThis.duration.toSeconds() < normalOther.duration.toSeconds()
+          || normalThis.duration.toNanos() < normalOther.duration.toNanos();
     }
     return false;
   }
@@ -205,12 +207,13 @@ public class MCPeriod implements TemporalAmount {
    * If the comparison is context-dependent (e.g. {@code P1M <= P30D}), returns {@code false}.
    */
   public boolean lessEqual(MCPeriod other) {
-    MCPeriod normalThis = this.normalizedMax();
-    MCPeriod normalOther = other.normalizedMin();
+    MCPeriod normalThis = this.getExtreme(true);
+    MCPeriod normalOther = other.getExtreme(false);
 
     return normalThis.period.toTotalMonths() <= normalOther.period.toTotalMonths()
         && normalThis.period.getDays() <= normalOther.period.getDays()
-        && normalThis.duration.toSeconds() <= normalOther.duration.toSeconds();
+        && normalThis.duration.toSeconds() <= normalOther.duration.toSeconds()
+        && normalThis.duration.toNanos() <= normalOther.duration.toNanos();
   }
 
   /**
@@ -222,13 +225,14 @@ public class MCPeriod implements TemporalAmount {
    * If the comparison is context-dependent (e.g. {@code P1M > P30D}), returns {@code false}.
    */
   public boolean greaterThan(MCPeriod other) {
-    MCPeriod normalThis = this.normalizedMin();
-    MCPeriod normalOther = other.normalizedMax();
+    MCPeriod normalThis = this.getExtreme(false);
+    MCPeriod normalOther = other.getExtreme(true);
 
     if (this.greaterEqual(normalOther)) {
-      return (normalThis.period.toTotalMonths() > normalOther.period.toTotalMonths()
+      return normalThis.period.toTotalMonths() > normalOther.period.toTotalMonths()
           || normalThis.period.getDays() > normalOther.period.getDays()
-          || normalThis.duration.toSeconds() > normalOther.duration.toSeconds());
+          || normalThis.duration.toSeconds() > normalOther.duration.toSeconds()
+          || normalThis.duration.toNanos() > normalOther.duration.toNanos();
     }
     return false;
   }
@@ -242,48 +246,134 @@ public class MCPeriod implements TemporalAmount {
    * If the comparison is context-dependent (e.g. {@code P1M >= P30D}), returns {@code false}.
    */
   public boolean greaterEqual(MCPeriod other) {
-    MCPeriod normalThis = this.normalizedMin();
-    MCPeriod normalOther = other.normalizedMax();
+    MCPeriod normalThis = this.getExtreme(false);
+    MCPeriod normalOther = other.getExtreme(true);
 
     return normalThis.period.toTotalMonths() >= normalOther.period.toTotalMonths()
         && normalThis.period.getDays() >= normalOther.period.getDays()
-        && normalThis.duration.toSeconds() >= normalOther.duration.toSeconds();
+        && normalThis.duration.toSeconds() >= normalOther.duration.toSeconds()
+        && normalThis.duration.toNanos() >= normalOther.duration.toNanos();
   }
 
   /**
-   * Converts the amount of hours in this {@link MCPeriod} to days (each 25h long)
-   * and the amount of days to months (each 31 days long). <br>
-   * The result of the conversion is {@code this}, increased by the minimum amount of days stored
-   * in the {@link Duration} part, and the minimum amount of months stored in the {@link Period} part.
+   * Converts the amount of hours in this {@link MCPeriod} to the corresponding minimum/maximum
+   * amount of years, months, and days. <br>
+   * Accounts for possible leap years, varying month lengths, and DST.
+   * Leap seconds are not accounted for.
+   * <p>
+   * The result of the conversion is another instance corresponding to {@code this},
+   * converted to its minimum or maximum extreme.
+   * <p>
+   * The minimum is defined as the smallest amount of years, months, and days an
+   * {@link MCPeriod} could describe. <br>
+   * The maximum is defined as the largest amount of years, months, and days an
+   * {@link MCPeriod} could describe.
+   * <p>
+   * Months are not converted to years, because one year is always 12 months long.
    *
-   * @return An {@link MCPeriod} instance with hours converted to days and days converted to months
+   * @param max Whether to get the maximum extreme (true) or the minimum (false)
+   * @return An {@link MCPeriod} instance corresponding to {@code this}, converted to its
+   * minimum/maximum extreme
    */
-  protected MCPeriod normalizedMin() {
-    long extraDays = this.duration.dividedBy(Duration.ofHours(25)); // amount of 25h days in Duration
-    Duration remainder = this.duration.minusHours(extraDays * 25); // hours - converted days
-    int days = (int) extraDays + this.period.getDays(); // Duration days + Period days
-    int months = (days / 31) + this.period.getMonths(); // turn 31 days into 1 month
-    days %= 31; // reduce days by number of 31-day months
+  protected MCPeriod getExtreme(boolean max) {
+    Period remPeriod = this.period;
+    Duration remDuration = this.duration;
+    int durationSign = 1;
+    int periodSign = 1;
+    // get absolute values
+    if (this.period.getDays() < 0) {
+      remPeriod = remPeriod.withDays(-remPeriod.getDays());
+      periodSign = -1;
+    }
+    if (this.duration.isNegative()) {
+      remDuration = remDuration.abs();
+      durationSign = -1;
+    }
+    int[] minYears = { 366 + 365*3, 366 + 365*2, 366 + 365, 366 }; // max days in 1-4 years
+    int[] maxYears = { 366 + 365*3, 365*3, 365*2, 365 }; // min days in 1-4 years
+    int[] minMonths = { // max days in 1-11 months
+      31*7 + 30*4, 31*6 + 30*4, 31*6 + 30*3, 31*5 + 30*3, 31*5 + 30*2,
+      31*4 + 30*2, 31*3 + 30*2, 31*3 + 30, 31*2 + 30, 31*2, 31
+    };
+    int[] maxMonths = { // min days in 1-11 months
+      31*6 + 30*4 + 28, 31*5 + 30*4 + 28, 31*5 + 30*3 + 28, 31*4 + 30*3 + 28, 31*4 + 30*2 + 28,
+      31*3 + 30*2 + 28, 31*2 + 30*2 + 28, 31*2 + 30 + 28, 31 + 30 + 28, 31 + 28, 28
+    };
+    int minDstDay = 25; // max hours in a day
+    int maxDstDay = 23; // min hours in a day
+    // choose which extreme to determine
+    int[] monthLengths = maxMonths;
+    int[] yearLengths = maxYears;
+    int dstDay = maxDstDay;
+    if (!max) {
+      monthLengths = minMonths;
+      yearLengths = minYears;
+      dstDay = minDstDay;
+    }
 
-    return new MCPeriod(Period.of(this.period.getYears(), months, days), remainder);
-  }
+    // period to years
+    long years = 0;
+    // break years down to < 4
+    if (remPeriod.getDays() >= yearLengths[3]) {
+      int extraYears = remPeriod.getDays() / yearLengths[0];
+      remPeriod = remPeriod.minusDays(extraYears * (yearLengths[0]));
+      remPeriod = remPeriod.withYears(extraYears * periodSign);
+    }
+    // add remaining years
+    for (int i = 1; i < yearLengths.length; i++) {
+      if (remPeriod.getDays() >= yearLengths[i]) {
+        remPeriod = remPeriod.minusDays(yearLengths[i]);
+        years = (4 - i) * periodSign;
+        break;
+      }
+    }
+    // duration to years
+    // break years down to < 4
+    if (remDuration.toDays() >= yearLengths[3]) {
+      long extraYears = remDuration.dividedBy(Duration.ofDays(yearLengths[0]));
+      remDuration = remDuration.minusDays(extraYears * (yearLengths[0]));
+      years += extraYears * durationSign;
+    }
+    // add remaining years
+    for (int i = 1; i < yearLengths.length; i++) {
+      if (remDuration.toDays() >= yearLengths[i]) {
+        remDuration = remDuration.minusDays(yearLengths[i]);
+        years += (4 - i) * durationSign;
+        break;
+      }
+    }
+    remPeriod = remPeriod.plusYears(years);
 
-  /**
-   * Converts the amount of hours in this {@link MCPeriod} to days (each 23h long)
-   * and the amount of days to months (each 28 days long). <br>
-   * The result of the conversion is {@code this}, increased by the maximum amount of days stored
-   * in the {@link Duration} part, and the maximum amount of months stored in the {@link Period} part.
-   *
-   * @return An {@link MCPeriod} instance with hours converted to days and days converted to months
-   */
-  protected MCPeriod normalizedMax() {
-    long extraDays = this.duration.dividedBy(Duration.ofHours(23)); // amount of 23h days in Duration
-    Duration remainder = this.duration.minusHours(extraDays * 23); // hours - converted days
-    int days = (int) extraDays + this.period.getDays(); // Duration days + Period days
-    int months = (days / 28) + this.period.getMonths(); // turn 28 days into 1 month
-    days %= 28; // reduce days by number of 28-day months
+    // duration to days
+    long days = 0;
+    if (remDuration.toHours() >= dstDay) {
+      remDuration = remDuration.minusHours(dstDay);
+      days += durationSign;
+      if (remDuration.toHours() >= 24) {
+        long normalDays = remDuration.dividedBy(Duration.ofHours(24));
+        remDuration = remDuration.minusDays(normalDays);
+        days += normalDays * durationSign;
+      }
+    }
+    remPeriod = remPeriod.withDays(remPeriod.getDays() * periodSign);
+    remPeriod = remPeriod.plusDays(days);
+    periodSign = remPeriod.getDays() < 0 ? -1 : 1; // added duration to period, need to set sign again
 
-    return new MCPeriod(Period.of(this.period.getYears(), months, days), remainder);
+    // days to months
+    long months = 0;
+    for (int i = 0; i < monthLengths.length; i++) {
+      if (remPeriod.getDays() * periodSign >= monthLengths[i]) {
+        remPeriod = remPeriod.minusDays(monthLengths[i] * periodSign);
+        months = (11 - i) * periodSign;
+        break;
+      }
+    }
+    remPeriod = remPeriod.plusMonths(months);
+
+    if (durationSign == -1) {
+      remDuration = remDuration.negated();
+    }
+    return new MCPeriod(remPeriod, remDuration);
   }
 
   /** @return The year component of this {@link MCPeriod} */

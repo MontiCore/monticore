@@ -25,10 +25,7 @@ public class MCPeriodTest extends AbstractMCTest {
   protected final static MCPeriod oneMC = new MCPeriod(onePeriod, oneHour);
   protected final static MCPeriod minusOneMC = new MCPeriod(minusOnePeriod, minusOneHour);
   protected final static MCPeriod twoMC = new MCPeriod(twoPeriod, twoHour);
-  protected final static MCPeriod oneMonth =
-      new MCPeriod(Period.ofMonths(1), Duration.ZERO);
   protected final static MCPeriod oneDay = new MCPeriod(Period.ofDays(1), Duration.ZERO);
-  protected final static MCPeriod oneHourMC = new MCPeriod(Period.ZERO, oneHour);
   protected final static MCPeriod shortMonth =
       new MCPeriod(Period.ofDays(28), Duration.ZERO);
   protected final static MCPeriod longMonth =
@@ -105,14 +102,14 @@ public class MCPeriodTest extends AbstractMCTest {
   @ParameterizedTest
   @MethodSource("getNormalizedMinCases")
   public void testNormalizedMin(MCPeriod input, MCPeriod expected) {
-    MCPeriod actual = input.normalizedMin();
+    MCPeriod actual = input.getExtreme(false);
     assertEquals(expected, actual);
   }
 
   @ParameterizedTest
   @MethodSource("getNormalizedMaxCases")
   public void testNormalizedMax(MCPeriod input, MCPeriod expected) {
-    MCPeriod actual = input.normalizedMax();
+    MCPeriod actual = input.getExtreme(true);
     assertEquals(expected, actual);
   }
 
@@ -192,15 +189,61 @@ public class MCPeriodTest extends AbstractMCTest {
 
   private static Stream<Arguments> getNormalizedMinCases() {
     return Stream.of(
-      Arguments.of(longDay.plus(oneHourMC), oneDay.plus(oneHourMC)),
-      Arguments.of(longMonth.plus(oneDay), oneMonth.plus(oneDay))
+      Arguments.of(new MCPeriod(Period.parse("P1097D"), Duration.ZERO),
+          new MCPeriod(Period.parse("P3Y1D"), Duration.ZERO)),
+      Arguments.of(new MCPeriod(Period.parse("-P1097D"), Duration.ZERO),
+          new MCPeriod(Period.parse("-P3Y1D"), Duration.ZERO)),
+      Arguments.of(new MCPeriod(Period.ZERO, Duration.parse("PT26H")),
+          new MCPeriod(Period.parse("P1D"), Duration.parse("PT1H"))),
+      Arguments.of(new MCPeriod(Period.ZERO, Duration.parse("-PT26H")),
+          new MCPeriod(Period.parse("-P1D"), Duration.parse("-PT1H"))),
+      Arguments.of(new MCPeriod(Period.parse("P32D"), Duration.ZERO),
+          new MCPeriod(Period.parse("P1M1D"), Duration.ZERO)),
+      Arguments.of(new MCPeriod(Period.parse("-P32D"), Duration.ZERO),
+          new MCPeriod(Period.parse("-P1M1D"), Duration.ZERO)),
+      Arguments.of(new MCPeriod(Period.ZERO, Duration.parse("PT24H")),
+          new MCPeriod(Period.ZERO, Duration.parse("PT24H"))),
+      Arguments.of(new MCPeriod(Period.ZERO, Duration.parse("-PT24H")),
+          new MCPeriod(Period.ZERO, Duration.parse("-PT24H"))),
+      Arguments.of(new MCPeriod(Period.parse("P29D"), Duration.ZERO),
+          new MCPeriod(Period.parse("P29D"), Duration.ZERO)),
+      Arguments.of(new MCPeriod(Period.parse("-P29D"), Duration.ZERO),
+          new MCPeriod(Period.parse("-P29D"), Duration.ZERO))
     );
   }
 
   private static Stream<Arguments> getNormalizedMaxCases() {
     return Stream.of(
-      Arguments.of(shortDay.plus(oneHourMC), oneDay.plus(oneHourMC)),
-      Arguments.of(shortMonth.plus(oneDay), oneMonth.plus(oneDay))
+      Arguments.of(new MCPeriod(Period.parse("P1097D"), Duration.ZERO),
+          new MCPeriod(Period.parse("P3Y2D"), Duration.ZERO)),
+      Arguments.of(new MCPeriod(Period.parse("-P1097D"), Duration.ZERO),
+          new MCPeriod(Period.parse("-P3Y2D"), Duration.ZERO)),
+      Arguments.of(new MCPeriod(Period.parse("P2Y-97D"), Duration.ZERO),
+          new MCPeriod(Period.parse("P2Y-3M-8D"), Duration.ZERO)),
+      Arguments.of(new MCPeriod(Period.parse("P2Y1M-97D"), Duration.ZERO),
+          new MCPeriod(Period.parse("P2Y-2M-8D"), Duration.ZERO)),
+      Arguments.of(new MCPeriod(Period.parse("P2Y-1M97D"), Duration.ZERO),
+          new MCPeriod(Period.parse("P2Y2M8D"), Duration.ZERO)),
+      Arguments.of(new MCPeriod(Period.parse("P2Y-1M"), Duration.ofDays(28).plusHours(-1)),
+          new MCPeriod(Period.parse("P2Y"), Duration.ZERO)),
+      Arguments.of(new MCPeriod(Period.parse("P2Y1M"), Duration.ofDays(-28).plusHours(1)),
+          new MCPeriod(Period.parse("P2Y"), Duration.ZERO)),
+      Arguments.of(new MCPeriod(Period.ZERO, Duration.parse("PT24H")),
+          new MCPeriod(Period.parse("P1D"), Duration.parse("PT1H"))),
+      Arguments.of(new MCPeriod(Period.ZERO, Duration.parse("-PT24H")),
+          new MCPeriod(Period.parse("P-1D"), Duration.parse("PT-1H"))),
+      Arguments.of(new MCPeriod(Period.parse("P29D"), Duration.ZERO),
+          new MCPeriod(Period.parse("P1M1D"), Duration.ZERO)),
+      Arguments.of(new MCPeriod(Period.parse("-P29D"), Duration.ZERO),
+          new MCPeriod(Period.parse("-P1M1D"), Duration.ZERO)),
+      Arguments.of(new MCPeriod(Period.ZERO, Duration.parse("PT26H")),
+          new MCPeriod(Period.parse("P1D"), Duration.parse("PT3H"))),
+      Arguments.of(new MCPeriod(Period.ZERO, Duration.parse("-PT26H")),
+          new MCPeriod(Period.parse("-P1D"), Duration.parse("-PT3H"))),
+      Arguments.of(new MCPeriod(Period.parse("P32D"), Duration.ZERO),
+          new MCPeriod(Period.parse("P1M4D"), Duration.ZERO)),
+      Arguments.of(new MCPeriod(Period.parse("-P32D"), Duration.ZERO),
+          new MCPeriod(Period.parse("-P1M4D"), Duration.ZERO))
     );
   }
 }
