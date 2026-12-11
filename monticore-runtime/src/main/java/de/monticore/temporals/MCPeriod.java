@@ -107,6 +107,19 @@ public class MCPeriod implements TemporalAmount {
   }
 
   /**
+   * Returns an {@link MCPeriod} corresponding to this instance multiplied by a factor.
+   *
+   * @param factor The number to multiply by
+   * @return The result of the multiplication
+   */
+  public MCPeriod multipliedBy(int factor) {
+    return new MCPeriod(
+        this.period.multipliedBy(factor),
+        this.duration.multipliedBy(factor)
+    );
+  }
+
+  /**
    * Calculates the {@link MCPeriod} between two {@link Temporal} instances.
    *
    * @param startInclusive The (inclusive) start date/time ("from")
@@ -256,10 +269,10 @@ public class MCPeriod implements TemporalAmount {
   }
 
   /**
-   * Converts the amount of hours in this {@link MCPeriod} to the corresponding minimum/maximum
-   * amount of years, months, and days. <br>
+   * Normalizes the values of this {@link MCPeriod} by handling carryover in a lossy way. <br>
+   * E.g. "P31DT25H" has a maximum of "P1M4DT2H" and a minimum of "P1M1D". <br>
    * Accounts for possible leap years, varying month lengths, and DST.
-   * Leap seconds are not accounted for.
+   * Leap seconds and uncommon edge cases are not accounted for.
    * <p>
    * The result of the conversion is another instance corresponding to {@code this},
    * converted to its minimum or maximum extreme.
