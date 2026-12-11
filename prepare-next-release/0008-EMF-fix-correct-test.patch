@@ -1,0 +1,89 @@
+From 16fdff055866307f53bc04c3a08ba2e7aa123fb8 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Alex=20L=C3=BCpges?= <luepges@se-rwth.de>
+Date: Mon, 7 Dec 2026 17:03:59 +0100
+Subject: [PATCH] EMF fix & correct test
+
+
+diff --git a/monticore-generator/src/main/java/de/monticore/codegen/cd2java/_ast_emf/EmfService.java b/monticore-generator/src/main/java/de/monticore/codegen/cd2java/_ast_emf/EmfService.java
+index 18a34b613..707f68264 100644
+--- a/monticore-generator/src/main/java/de/monticore/codegen/cd2java/_ast_emf/EmfService.java
++++ b/monticore-generator/src/main/java/de/monticore/codegen/cd2java/_ast_emf/EmfService.java
+@@ -4,8 +4,10 @@ package de.monticore.codegen.cd2java._ast_emf;
+ import com.google.common.collect.Lists;
+ import de.monticore.cd4code.CD4CodeMill;
+ import de.monticore.cd4code._symboltable.ICD4CodeArtifactScope;
++import de.monticore.cd4code._symboltable.ICD4CodeGlobalScope;
+ import de.monticore.cdbasis._ast.*;
+ import de.monticore.cdbasis._symboltable.CDTypeSymbol;
++import de.monticore.cdbasis._symboltable.ICDBasisScope;
+ import de.monticore.cdinterfaceandenum._ast.ASTCDInterface;
+ import de.monticore.codegen.cd2java.AbstractService;
+ import de.monticore.codegen.cd2java._ast.ast_class.ASTConstants;
+@@ -190,7 +192,18 @@ public class EmfService extends AbstractService<EmfService> {
+   public String getClassPackage(CDTypeSymbol cdTypeSymbol) {
+     // in this version the scope carries all relevant naming information and we
+     // know that it is an artifact scope
+-    ICD4CodeArtifactScope scope = ((ICD4CodeArtifactScope) cdTypeSymbol.getEnclosingScope().getEnclosingScope());
++    ICDBasisScope s = cdTypeSymbol.getEnclosingScope();
++    ICD4CodeArtifactScope scope;
++    while (true) {
++      if (s instanceof ICD4CodeArtifactScope as) {
++        scope = as;
++        break;
++      } else if (s instanceof ICD4CodeGlobalScope) {
++        throw new IllegalStateException("Tried to get class package from " + cdTypeSymbol.getFullName() + ", but reached GS");
++      } else {
++        s = s.getEnclosingScope();
++      }
++    }
+     String modelName = scope.getFullName();
+     if (modelName.equalsIgnoreCase(getQualifiedCDName())) {
+       return "this";
+diff --git a/monticore-generator/src/test/java/de/monticore/MontiCoreScriptTest.java b/monticore-generator/src/test/java/de/monticore/MontiCoreScriptTest.java
+index 0b8510ae2..fca542a9c 100644
+--- a/monticore-generator/src/test/java/de/monticore/MontiCoreScriptTest.java
++++ b/monticore-generator/src/test/java/de/monticore/MontiCoreScriptTest.java
+@@ -202,7 +202,7 @@ public class MontiCoreScriptTest {
+   public void testDefaultScriptSimpleArgs() {
+     Log.getFindings().clear();
+     testDefaultScript(simpleArgs);
+-    assertEquals(0, Log.getErrorCount());
++    MCAssertions.assertNoFindings();
+     // test whether the original template is used
+     try {
+       List<String> lines = Files.readAllLines(Paths.get(outputPath.getAbsolutePath() + "/de/monticore/statechart/statechart/_ast/ASTState.java"));
+@@ -239,7 +239,7 @@ public class MontiCoreScriptTest {
+   public void testDefaultScriptTemplateArgs() {
+     Log.getFindings().clear();
+     testDefaultScript(templateArgs);
+-    assertEquals(0, Log.getErrorCount());
++    MCAssertions.assertNoFindings();
+     // test whether the changed template is used
+     try {
+       List<String> lines = Files.readAllLines(Paths.get(outputPath.getAbsolutePath() + "/de/monticore/statechart/statechart/_ast/ASTState.java"));
+@@ -287,14 +287,20 @@ public class MontiCoreScriptTest {
+   public void testDefaultScriptSupergrammarArgs() {
+     Log.getFindings().clear();
+     testDefaultScript(inheritedgrammarArgs);
+-    assertEquals(0, Log.getErrorCount());
++
++    assertEquals(2, Log.getFindings().size(), Log.getFindings().toString());
++    assertEquals("0xA2007 Warning: Production B does not extend de.monticore.inherited.Supergrammar.X in a conservative manner in component y. This can lead to problems in the AST.", Log.getFindings().get(0).getMsg());
++    assertEquals("0xA2007 Warning: Production B does not extend de.monticore.inherited.Supergrammar.X in a conservative manner in component j. This can lead to problems in the AST.", Log.getFindings().get(1).getMsg());
+   }
+ 
+   @Test
+   public void testDefaultScriptSupergrammarArgs_EMF() {
+     Log.getFindings().clear();
+     testDefaultScriptWithEmf(inheritedgrammarArgs);
+-    assertEquals(0, Log.getErrorCount());
++
++    assertEquals(2, Log.getFindings().size(), Log.getFindings().toString());
++    assertEquals("0xA2007 Warning: Production B does not extend de.monticore.inherited.Supergrammar.X in a conservative manner in component y. This can lead to problems in the AST.", Log.getFindings().get(0).getMsg());
++    assertEquals("0xA2007 Warning: Production B does not extend de.monticore.inherited.Supergrammar.X in a conservative manner in component j. This can lead to problems in the AST.", Log.getFindings().get(1).getMsg());
+   }
+ 
+   static String[] supersubgrammarArgs = {"-" + GRAMMAR,
+-- 
+2.49.0.windows.1
+
