@@ -242,37 +242,39 @@ public class DSL2TransformationLanguageVisitor implements
         tfLang.getInterfaceProdList().add(productionFactory.createInterfaceProd(srcNode, grammar_depth, isLeftRecursive));
       }
 
-      ASTClassProd p = productionFactory.createProd(srcNode, LIST, superExternal, isLeftRecursive);
-      if (!addASTClassProdInterfaces(srcNode, p, LIST, isLeftRecursive, isEmpty)) {
-        p.add_PreComment(new Comment(" /*Skipping supers due to empty prod*/ "));
-      }
-      addASTClassProdAnnotations(p, overridden);
-      targetClassProdList.addFirst(p);
-
-      p = productionFactory.createProd(srcNode, OPTIONAL, superExternal, isLeftRecursive);
-      if (!addASTClassProdInterfaces(srcNode, p, OPTIONAL, isLeftRecursive, isEmpty)) {
+      // The productions are appended, so that the TR grammar keeps the order of the source grammar
+      // (the parser prefers the first of several alternatives matching a rule)
+      ASTClassProd p = productionFactory.createReplacementProd(srcNode, superExternal);
+      if (!addASTClassProdInterfaces(srcNode, p, REPLACEMENT, isLeftRecursive, isEmpty)) {
         p.add_PreComment(new Comment(" /*Skipping supers due to " + (isEmpty ? "empty prod " : "") + (isLeftRecursive ? "left recursiveness " : "") + " */ "));
       }
       addASTClassProdAnnotations(p, overridden);
-      targetClassProdList.addFirst(p);
+      targetClassProdList.addLast(p);
+
+      p =  productionFactory.createPatternProd(srcNode,grammarSymbol, superExternal, isLeftRecursive, isEmpty);
+      addASTClassProdAnnotations(p, overridden);
+      targetClassProdList.addLast(p);
 
       p = productionFactory.createProd(srcNode, NEGATION, superExternal, isLeftRecursive);
       if (!addASTClassProdInterfaces(srcNode, p, NEGATION, isLeftRecursive, isEmpty)) {
         p.add_PreComment(new Comment(" /*Skipping supers due to " + (isEmpty ? "empty prod " : "") + (isLeftRecursive ? "left recursiveness " : "") + " */ "));
       }
       addASTClassProdAnnotations(p, overridden);
-      targetClassProdList.addFirst(p);
+      targetClassProdList.addLast(p);
 
-      p =  productionFactory.createPatternProd(srcNode,grammarSymbol, superExternal, isLeftRecursive, isEmpty);
-      addASTClassProdAnnotations(p, overridden);
-      targetClassProdList.addFirst(p);
-
-      p = productionFactory.createReplacementProd(srcNode, superExternal);
-      if (!addASTClassProdInterfaces(srcNode, p, REPLACEMENT, isLeftRecursive, isEmpty)) {
+      p = productionFactory.createProd(srcNode, OPTIONAL, superExternal, isLeftRecursive);
+      if (!addASTClassProdInterfaces(srcNode, p, OPTIONAL, isLeftRecursive, isEmpty)) {
         p.add_PreComment(new Comment(" /*Skipping supers due to " + (isEmpty ? "empty prod " : "") + (isLeftRecursive ? "left recursiveness " : "") + " */ "));
       }
       addASTClassProdAnnotations(p, overridden);
-      targetClassProdList.addFirst(p);
+      targetClassProdList.addLast(p);
+
+      p = productionFactory.createProd(srcNode, LIST, superExternal, isLeftRecursive);
+      if (!addASTClassProdInterfaces(srcNode, p, LIST, isLeftRecursive, isEmpty)) {
+        p.add_PreComment(new Comment(" /*Skipping supers due to empty prod*/ "));
+      }
+      addASTClassProdAnnotations(p, overridden);
+      targetClassProdList.addLast(p);
 
       targetAstRuleList.add(astRuleFactory.createAstProd(srcNode, LIST, overridden, grammarSymbol));
       targetAstRuleList.add(astRuleFactory.createAstProd(srcNode, NEGATION, overridden, grammarSymbol));
