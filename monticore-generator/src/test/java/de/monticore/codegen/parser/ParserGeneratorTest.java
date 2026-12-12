@@ -179,6 +179,11 @@ public class ParserGeneratorTest {
     ASTMCGrammar grammar = ast.get();
 
     createSymbolsFromAST(Grammar_WithConceptsMill.globalScope(), ast.get());
+    // The marker interfaces are not left-recursive (cf. LeftRecursionTest in monticore-grammar).
+    // The generator is built with the previous version of monticore-grammar (bootstrapping), which
+    // still marks them, therefore the marking of the current version is set here.
+    grammar.getSymbol().getProd("Part").orElseThrow().setIsIndirectLeftRecursive(false);
+    grammar.getSymbol().getProd("SubPart").orElseThrow().setIsIndirectLeftRecursive(false);
     File out = new File("target/generated-test-sources/parsertest");
     ParserGenerator.generateParser(glex, grammar, Grammar_WithConceptsMill.globalScope(), new MCPath(), new MCPath(),
         out);
