@@ -1,0 +1,26 @@
+/* (c) https://github.com/MontiCore/monticore */
+package de.monticore;
+
+/**
+ * Left recursion and interfaces: Plus is left-recursive via Expression (and InfixExpression,
+ * which lies between Plus and Expression). Part is only a marker interface of the expressions,
+ * like the ITFPart interfaces of the transformation languages, and is not left-recursive.
+ */
+grammar LeftRecursiveMarkerInterface {
+
+  token Name = ('a'..'z' | 'A'..'Z')+;
+
+  Rule = Part*;
+
+  interface Part;
+  interface SubPart extends Part;
+
+  interface Expression;
+  interface InfixExpression extends Expression;
+
+  Plus implements InfixExpression, SubPart = left:Expression "+" right:Expression;
+  Minus implements Expression, Part = left:Expression "-" right:Expression;
+  NameExpression implements Expression, Part = Name;
+  PrintStatement implements Part = "print" Expression ";";
+
+}

@@ -327,13 +327,30 @@ public class GrammarSTCompleteTypes implements GrammarVisitor2 {
     superProds.forEach(s -> names.add(s.getName()));
     DirectLeftRecursionDetector detector = new DirectLeftRecursionDetector();
     for (ASTAlt alt : ast.getAltList()) {
-      if (detector.isAlternativeLeftRecursive(alt, names)) {
+      Optional<String> leftmost = detector.getLeftmostNonTerminalName(alt);
+      if (leftmost.isPresent() && names.contains(leftmost.get())) {
         prodSymbol.setIsIndirectLeftRecursive(true);
-        superProds.stream().filter(s -> s.isInterface).forEach(s ->s.setIsIndirectLeftRecursive(true));
+        // Only the interfaces between this production and the leftmost nonterminal are part of
+        // the left recursion (e.g., for P implements I, Marker = L "+" L with I extends L: I and L).
+        // An interface that is not a subtype of the leftmost nonterminal (e.g., Marker) is not
+        // left-recursive, and its parser rule can call its implementing productions.
+        superProds.stream()
+            .filter(s -> s.isInterface)
+            .filter(s -> isSubProdOrSame(s, leftmost.get()))
+            .forEach(s -> s.setIsIndirectLeftRecursive(true));
       } else if (detector.isAlternativeLeftRecursive(alt, ast.getName())) {
         prodSymbol.setIsDirectLeftRecursive(true);
       }
     }
+  }
+
+  /**
+   * @return whether the production is named superProdName or is a (transitive) subproduction of
+   * a production named superProdName
+   */
+  protected boolean isSubProdOrSame(ProdSymbol prod, String superProdName) {
+    return prod.getName().equals(superProdName) || MCGrammarSymbolTableHelper
+        .getAllSuperProds(prod).stream().anyMatch(s -> s.getName().equals(superProdName));
   }
 
 }
