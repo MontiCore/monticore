@@ -23,12 +23,14 @@ import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Optional;
 
 import static de.monticore.codegen.mc2cd.TestHelper.createGlobalScope;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -159,6 +161,56 @@ public class ParserGeneratorTest {
     assertEquals(0, Log.getFindingsCount());
   
     assertTrue(Log.getFindings().isEmpty());
+  }
+
+
+  /**
+   * A marker interface of left-recursive productions (like the ITFPart interfaces of the
+   * transformation languages) is not left-recursive itself: its rule calls the productions with
+   * a single alternative, instead of inlining them, and only inlines the left-recursive ones,
+   * which have no rule of their own.
+   */
+  @Test
+  public void testMarkerInterfaceOfLeftRecursiveProds() throws IOException {
+    Optional<ASTMCGrammar> ast = new MontiCoreScript()
+        .parseGrammar(Paths.get(new File(
+            "src/test/resources/de/monticore/LeftRecursiveMarkerInterface.mc4").getAbsolutePath()));
+    assertTrue(ast.isPresent());
+    ASTMCGrammar grammar = ast.get();
+
+    createSymbolsFromAST(Grammar_WithConceptsMill.globalScope(), ast.get());
+    File out = new File("target/generated-test-sources/parsertest");
+    ParserGenerator.generateParser(glex, grammar, Grammar_WithConceptsMill.globalScope(), new MCPath(), new MCPath(),
+        out);
+    assertTrue(Log.getFindings().isEmpty(), Log.getFindings().toString());
+
+    String g4 = Files.readString(out.toPath().resolve(
+        "de/monticore/leftrecursivemarkerinterface/_parser/LeftRecursiveMarkerInterfaceAntlrParser.g4"));
+    String part = getInterfaceRule(g4, "Part");
+    assertTrue(part.contains("=nameExpression"), part);
+    assertTrue(part.contains("=printStatement"), part);
+    // the left-recursive productions are inlined
+    assertTrue(part.contains("from rule Minus"), part);
+    // and the marker interface SubPart is called, not flattened
+    assertTrue(part.contains("=subPart"), part);
+    assertFalse(part.contains("from rule Plus"), part);
+    String subPart = getInterfaceRule(g4, "SubPart");
+    assertTrue(subPart.contains("from rule Plus"), subPart);
+
+    // the left-recursive interface still inlines all its productions
+    String expression = getInterfaceRule(g4, "Expression");
+    assertFalse(expression.contains("=nameExpression"), expression);
+    assertTrue(expression.contains("from rule Plus"), expression);
+  }
+
+  /**
+   * @return the antlr rule of the interface, up to the next production
+   */
+  protected String getInterfaceRule(String g4, String interfaceName) {
+    int start = g4.indexOf("// ASTInterface " + interfaceName + "\n");
+    assertTrue(start >= 0, "no rule for " + interfaceName + " in\n" + g4);
+    int end = g4.indexOf("// AST", start + 1);
+    return end < 0 ? g4.substring(start) : g4.substring(start, end);
   }
 
   private ASTMCGrammar createSymbolsFromAST(IGrammar_WithConceptsGlobalScope globalScope, ASTMCGrammar ast) {

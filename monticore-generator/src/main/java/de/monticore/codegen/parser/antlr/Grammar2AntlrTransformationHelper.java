@@ -85,6 +85,24 @@ public class Grammar2AntlrTransformationHelper {
   }
 
 
+  /**
+   * Whether the implementing productions with a single alternative are inlined into the rule of
+   * an interface (or abstract) production, instead of calling their rules.
+   * This is only done for a left-recursive interface. An interface that is not part of a left
+   * recursion itself (e.g., a marker interface implemented by left-recursive productions) calls
+   * them, which keeps its rule small. The alternatives of the left-recursive productions are
+   * inlined in both cases, as these productions have no rule of their own.
+   *
+   * @param prod                         the interface or abstract production
+   * @param hasLeftRecursiveImplementers whether it has left-recursive implementing productions
+   *                                     (cf. {@link #expandAlternatives})
+   */
+  public boolean inlineSingleAltImplementers(ProdSymbol prod,
+                                             boolean hasLeftRecursiveImplementers) {
+    return hasLeftRecursiveImplementers
+        && (!prod.isIsInterface() || prod.isIsIndirectLeftRecursive());
+  }
+
   public int countLastLeftRecursive(List<InterfaceInliningAlt> alts, ProdSymbol prod) {
     int lastLeftRec = -1;
     if (alts.size() > 200) {

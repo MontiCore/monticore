@@ -648,7 +648,8 @@ public class Grammar2Antlr implements GrammarVisitor2, GrammarHandler {
 
     // Finally, expand left-recursive rules by inlining their ASTAlts
     List<InterfaceInliningAlt> alts = new ArrayList<>();
-    boolean left = grammarTransformationMethods.expandAlternatives(sortedImplementers, alts, grammarInfo);
+    boolean left = grammarTransformationMethods.inlineSingleAltImplementers(interfaceRule,
+        grammarTransformationMethods.expandAlternatives(sortedImplementers, alts, grammarInfo));
 
 
     // By first collecting and sorting, then expanding, we are able to avoid duplicates due to multiple inheritance:
