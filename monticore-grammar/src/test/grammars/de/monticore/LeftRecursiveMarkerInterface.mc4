@@ -10,7 +10,7 @@ grammar LeftRecursiveMarkerInterface {
 
   token Name = ('a'..'z' | 'A'..'Z')+;
 
-  Rule = Part*;
+  XRule = Part*;
 
   interface Part;
   interface SubPart extends Part;
