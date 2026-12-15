@@ -133,10 +133,8 @@ public class MCBasicTypesTypeVisitorTest
 
     enclosingScope.addSubScope(s1);
 
-
     OOTypeSymbol ret = CombineExpressionsWithLiteralsMill.oOTypeSymbolBuilder()
             .setName(name)
-            .setFullName(enclosingScope instanceof IGlobalScope ? name : enclosingScope.getName() + "." + name)
             .setEnclosingScope(enclosingScope)
             .setSpannedScope(s1)
             .build();
