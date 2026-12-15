@@ -27,10 +27,10 @@ public class ParentNodeTracker implements IVisitor {
    * @return the parent node or empty, iff it is the top most node traversed.
    */
   public Optional<ASTNode> getCurrentParentNode() {
-    if (parentStack.isEmpty()) {
+    if (parentStack.size() <= 1) {
       return Optional.empty();
     }
-    return Optional.of(parentStack.peek());
+    return Optional.of(parentStack.get(parentStack.size() - 2));
   }
 
   @Override
