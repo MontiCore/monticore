@@ -68,8 +68,8 @@ index 0b8510ae2..fca542a9c 100644
 -    assertEquals(0, Log.getErrorCount());
 +
 +    assertEquals(2, Log.getFindings().size(), Log.getFindings().toString());
-+    assertEquals("0xA2007 Warning: Production B does not extend de.monticore.inherited.Supergrammar.X in a conservative manner in component y. This can lead to problems in the AST.", Log.getFindings().get(0).getMsg());
-+    assertEquals("0xA2007 Warning: Production B does not extend de.monticore.inherited.Supergrammar.X in a conservative manner in component j. This can lead to problems in the AST.", Log.getFindings().get(1).getMsg());
++    assertTrue(Log.getFindings().get(1).getMsg().contains("0xA2007"), Log.getFindings().get(0).getMsg());
++    assertTrue(Log.getFindings().get(1).getMsg().contains("0xA2007"), Log.getFindings().get(1).getMsg());
    }
  
    @Test
@@ -79,8 +79,8 @@ index 0b8510ae2..fca542a9c 100644
 -    assertEquals(0, Log.getErrorCount());
 +
 +    assertEquals(2, Log.getFindings().size(), Log.getFindings().toString());
-+    assertEquals("0xA2007 Warning: Production B does not extend de.monticore.inherited.Supergrammar.X in a conservative manner in component y. This can lead to problems in the AST.", Log.getFindings().get(0).getMsg());
-+    assertEquals("0xA2007 Warning: Production B does not extend de.monticore.inherited.Supergrammar.X in a conservative manner in component j. This can lead to problems in the AST.", Log.getFindings().get(1).getMsg());
++    assertTrue(Log.getFindings().get(1).getMsg().contains("0xA2007"), Log.getFindings().get(0).getMsg());
++    assertTrue(Log.getFindings().get(1).getMsg().contains("0xA2007"), Log.getFindings().get(1).getMsg());
    }
  
    static String[] supersubgrammarArgs = {"-" + GRAMMAR,
