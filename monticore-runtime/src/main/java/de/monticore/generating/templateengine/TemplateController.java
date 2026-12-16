@@ -31,13 +31,6 @@ import static com.google.common.collect.Lists.newArrayList;
 public class TemplateController {
 
   /**
-   * Variable name used to expose the
-   * {@link de.monticore.generating.templateengine.sourcemap.SourceMapCalculator}
-   * instance for source mapping.
-   **/
-  public static final String SOURCE_MAP_CALCULATOR = "sourceMapCalculator";
-
-  /**
    * Variable name for the current node (used in the templates)
    **/
   public static final String AST = "ast";
@@ -569,17 +562,12 @@ public class TemplateController {
       SimpleHash d = config.getGlex().getGlobalData();
       Optional<TemplateModel> oldAst = Optional.empty();
 
-      Optional<TemplateModel> oldSourceMappingUtil = Optional.empty();
-
       try {
         if (d.containsKey(AST)) {
           oldAst = Optional.ofNullable(d.get(AST));
         }
         if(Reporting.isTemplateSourceMappingEnabled() && !Reporting.isConfigTemplate(tc.templatename)) {
           SourceMapCalculator.pushTemplate(template);
-          if(d.containsKey(SOURCE_MAP_CALCULATOR)){
-            oldSourceMappingUtil = Optional.ofNullable(d.get(SOURCE_MAP_CALCULATOR));
-          }
         }
         for (var key : d.toMap().keySet()) {
           if (key instanceof String) {
@@ -608,9 +596,6 @@ public class TemplateController {
       oldAst.ifPresent(templateModel -> d.put(AST, templateModel));
 
       if(Reporting.isTemplateSourceMappingEnabled() && !Reporting.isConfigTemplate(tc.templatename)) {
-        if(oldSourceMappingUtil.isPresent()){
-          d.put(SOURCE_MAP_CALCULATOR, oldSourceMappingUtil.get());
-        }
         SourceMapCalculator.popTemplate(template);
       }
     } else {
