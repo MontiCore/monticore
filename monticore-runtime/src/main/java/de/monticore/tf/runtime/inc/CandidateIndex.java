@@ -109,6 +109,16 @@ public class CandidateIndex implements IModelIndex {
   }
   
   /**
+   * Checks whether the index contains the given node.
+   *
+   * @param node AST node to check
+   * @return {@code true} if the node is stored in this index, otherwise {@code false}
+   */
+  public boolean contains(@Nonnull ASTNode node) {
+    return this.candidates.containsEntry(node.getClass(), node);
+  }
+  
+  /**
    * Returns all known subtypes of the given class or interface.
    *
    * <p>The method performs an iterative depth-first search over the stored

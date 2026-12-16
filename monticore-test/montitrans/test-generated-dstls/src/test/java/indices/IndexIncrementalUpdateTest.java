@@ -487,6 +487,86 @@ public class IndexIncrementalUpdateTest {
         Set.copyOf(ma.getCandidateIndex().getSubTypeCandidateNodes(ASTSCStructure.class)));
   }
 
+  /**
+   * Instead of creating a new state, the transformation adds an externally provided one.
+   * The creation of all nodes of the external subtree has to be notified.
+   */
+  @Test
+  public void testAdditionOfExternalNode() throws IOException {
+    StatechartParser px = StatechartMill.parser();
+    Optional<ASTStatechart> sc = px.parse_String("statechart S { state A; }");
+    Optional<ASTState> external = px.parse_StringState("state External { state Inner; }");
+
+    assertTrue(sc.isPresent());
+    assertTrue(external.isPresent());
+    assertFalse(px.hasErrors());
+    ASTState inner = external.get().getState(0);
+
+    ModelAccessor ma = new ModelAccessor(StatechartMill::inheritanceTraverser, sc.get());
+    IncrementalTestListener testListener = new IncrementalTestListener();
+    ma.attachListener(testListener);
+
+    assertTrue(new AddNewState(ma).set_state_1(external.get()).doAll());
+    assertSame(external.get(), sc.get().getState(1));
+
+    assertEquals(Set.of(sc.get().getState(0), external.get(), inner),
+        Set.copyOf(ma.getCandidateIndex().getCandidateNodes(ASTState.class)));
+    assertSame(sc.get(), ma.getParentIndex().getParent(external.get()));
+    assertSame(external.get(), ma.getParentIndex().getParent(inner));
+
+    // same order as for copied subtrees
+    testListener.assertNumberOfNotifications(8);
+    testListener.assertASTNodeCreationCall(1, call -> assertSame(external.get(), call.node()));
+    testListener.assertASTNodeCreationCall(2, call -> assertSame(inner, call.node()));
+    testListener.assertASTNodeAttachCall(3, call -> {
+      assertSame(inner, call.node());
+      assertSame(external.get(), call.parent());
+    });
+    testListener.assertASTNodeAttachCall(4, call -> {
+      assertSame(external.get(), call.node());
+      assertNull(call.parent());
+    });
+    testListener.assertASTNodeListModificationCall(5, call -> {
+      assertSame(sc.get(), call.node());
+      assertEquals(1, call.idx());
+      assertSame(external.get(), call.newValue());
+    });
+    testListener.assertASTNodeAttachCall(6, call -> {
+      assertSame(external.get(), call.node());
+      assertSame(sc.get(), call.parent());
+    });
+
+    // Subsequent transformations on the same ModelAccessor find the external nodes
+    assertTrue(new CreateInnerStateWithInnerState(ma).set_$outer("Inner")
+        .set_$inner("I1").set_$inner2("I2").doAll());
+    assertEquals("I1", inner.getState(0).getName());
+  }
+
+  /**
+   * The provided node is already known to the indices: its creation must not be notified again.
+   */
+  @Test
+  public void testAdditionOfKnownNode() throws IOException {
+    StatechartParser px = StatechartMill.parser();
+    Optional<ASTStatechart> sc = px.parse_String("statechart S { state A { state B; } }");
+
+    assertTrue(sc.isPresent());
+    assertFalse(px.hasErrors());
+
+    ModelAccessor ma = new ModelAccessor(StatechartMill::inheritanceTraverser, sc.get());
+    IncrementalTestListener testListener = new IncrementalTestListener();
+    ma.attachListener(testListener);
+
+    ASTState known = sc.get().getState(0).getStateList().remove(0);
+    assertTrue(new AddNewState(ma).set_state_1(known).doAll());
+
+    testListener.assertNumberOfNotifications(4);
+    assertTrue(testListener.getNotifications().stream()
+        .noneMatch(IncrementalTestListener.ASTNodeCreationCall.class::isInstance));
+    assertEquals(2, ma.getCandidateIndex().getCandidateNodes(ASTState.class).size());
+    assertSame(sc.get(), ma.getParentIndex().getParent(known));
+  }
+
   /** The list modifications adding an element to the given node */
   protected List<IncrementalTestListener.ASTNodeListModificationCall> listAdditions(
       IncrementalTestListener testListener, ASTState node) {

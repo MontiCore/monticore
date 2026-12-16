@@ -19,3 +19,13 @@
     });
     node.accept(traverser);
   }
+
+  /**
+   * Notifies about the creation of a node (and its subtree), which was not created by the
+   * transformation but set from external. Nodes that are already part of the model are skipped.
+   */
+  protected void notifyExternalNode(ASTNode node) {
+    if (!modelAccessor.getCandidateIndex().contains(node)) {
+      notifyDeepClone(node);
+    }
+  }

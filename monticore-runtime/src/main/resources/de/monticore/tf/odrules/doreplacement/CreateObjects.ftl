@@ -116,6 +116,8 @@ List<Runnable> movedNodeNotifications = new ArrayList<>();
     // TODO: There exists no builder for ${create.getType()}s - check if this is set from external
   </#if>
   } else {
+    // the object was set from external
+    notifyExternalNode((ASTNode) ${create.getName()}_candidates.get(0));
     m.${create.getName()} = <#if isWithinOpt>Optional.of(</#if>(${create.getType()}) ${create.getName()}_candidates.get(0)<#if isWithinOpt>)</#if>;
   }
   <#else>
@@ -125,7 +127,9 @@ List<Runnable> movedNodeNotifications = new ArrayList<>();
       list.${create.getName()} = <#if isWithinOpt>Optional.of(</#if>${create.getFactoryName()}.create${create.getSimpleType()}()<#if isWithinOpt>)</#if>;
     }
   } else {
+    // the objects were set from external
     for (Match${listParent} list : get_${listParent}()) {
+      notifyExternalNode((ASTNode) ${create.getName()}_candidates.get(get_${listParent}().indexOf(list)));
       list.${create.getName()} = <#if isWithinOpt>Optional.of(</#if>(${create.getType()}) ${create.getName()}_candidates.get(get_${listParent}().indexOf(list))<#if isWithinOpt>)</#if>;
     }
   }
