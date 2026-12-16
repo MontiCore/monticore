@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -459,6 +460,31 @@ public class IndexIncrementalUpdateTest {
 
     assertEquals(1, listAdditions(testListener, wrapper).size());
     assertMovedInto(wrapper.getStateList(), sc.get(), wrapper, ma, testListener);
+  }
+
+  /**
+   * The first node of a type is created by a transformation:
+   * it must also be found via the interfaces of its type.
+   */
+  @Test
+  public void testFirstNodeOfTypeIsFoundViaInterface() throws IOException {
+    StatechartParser px = StatechartMill.parser();
+    Optional<ASTStatechart> sc = px.parse_String("statechart Empty { }");
+
+    assertTrue(sc.isPresent());
+    assertFalse(px.hasErrors());
+
+    ModelAccessor ma = new ModelAccessor(StatechartMill::inheritanceTraverser, sc.get());
+    assertFalse(ma.getCandidateIndex().hasCandidateNodes(ASTState.class));
+    assertEquals(Set.of(sc.get()),
+        Set.copyOf(ma.getCandidateIndex().getSubTypeCandidateNodes(ASTSCStructure.class)));
+
+    assertTrue(new AddNewState(ma).set_$newState("First").doAll());
+
+    ASTState state = sc.get().getState(0);
+    assertTrue(ma.getCandidateIndex().getCandidateNodes(ASTState.class).contains(state));
+    assertEquals(Set.of(sc.get(), state),
+        Set.copyOf(ma.getCandidateIndex().getSubTypeCandidateNodes(ASTSCStructure.class)));
   }
 
   /** The list modifications adding an element to the given node */

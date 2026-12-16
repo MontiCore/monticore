@@ -62,19 +62,6 @@ public class CandidateIndex implements IModelIndex {
   }
   
   /**
-   * Finalizes the initialization of the index.
-   *
-   * <p>For every already known candidate node, this method determines its
-   * supertypes and stores the corresponding subtype relationships.</p>
-   */
-  @Override
-  public void finalizeInitialization() {
-    this.candidates.forEach((k, v) -> {
-      checkSuperTypes(k);
-    });
-  }
-  
-  /**
    * Recursively determines all superclasses and interfaces of the given class
    * and stores the corresponding subtype relationships.
    *
@@ -194,12 +181,18 @@ public class CandidateIndex implements IModelIndex {
   /**
    * Called when an AST node is created.
    *
-   * <p>The created node is added to the candidate index.</p>
+   * <p>The created node is added to the candidate index. If it is the first
+   * candidate of its class, the subtype relationships of the class are stored
+   * as well. Thus, types that are first introduced by a transformation can also
+   * be looked up by their supertypes.</p>
    *
    * @param node the newly created AST node
    */
   @Override
   public void onASTNodeCreation(@Nonnull ASTNode node) {
+    if (!this.candidates.containsKey(node.getClass())) {
+      checkSuperTypes(node.getClass());
+    }
     this.candidates.put(node.getClass(), node);
     Log.debug(() -> "Added node with type %s!".formatted(node.getClass()), "CandidateIndex");
   }
