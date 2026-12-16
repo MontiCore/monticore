@@ -9,6 +9,7 @@ import de.monticore.grammar.grammar_withconcepts._symboltable.Grammar_WithConcep
 import de.monticore.runtime.junit.TestWithMCLanguage;
 import org.junit.jupiter.api.Test;
 
+import java.io.File;
 import java.nio.file.Paths;
 import java.util.Optional;
 
@@ -24,11 +25,13 @@ public class LeftRecursionTest {
 
   @Test
   public void testMarkerInterfacesAreNotLeftRecursive() {
+    assertTrue(new File("src/test/grammars/de/monticore/LeftRecursiveMarkerInterface.mc4").exists(),
+               "Failed to find grammar file");
     final Grammar_WithConceptsGlobalScope globalScope = GrammarGlobalScopeTestFactory.create();
     globalScope.getSymbolPath().addEntry(Paths.get("src/test/grammars"));
     final Optional<MCGrammarSymbol> grammar = globalScope
         .resolveMCGrammar("de.monticore.LeftRecursiveMarkerInterface");
-    assertTrue(grammar.isPresent());
+    assertTrue(grammar.isPresent(), "Failed to resolve test grammar");
 
     // the left-recursive productions
     assertTrue(getProd(grammar.get(), "Plus").isIsIndirectLeftRecursive());
