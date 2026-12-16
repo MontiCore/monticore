@@ -91,7 +91,6 @@ import de.monticore.codegen.parser.Languages;
 import de.monticore.codegen.parser.ParserGenerator;
 import de.monticore.codegen.prettyprint.CDPrettyPrinterDecorator;
 import de.monticore.codegen.prettyprint.PrettyPrinterGenerator;
-import de.monticore.de.monticore.grammar.grammar_withconcepts._symboltable.Grammar_WithConceptsPhasedSTCFix;
 import de.monticore.dstlgen.DSTLGenScript;
 import de.monticore.generating.GeneratorEngine;
 import de.monticore.generating.GeneratorSetup;
@@ -106,8 +105,10 @@ import de.monticore.grammar.cocos.GrammarCoCosFix;
 import de.monticore.grammar.grammar._ast.ASTMCGrammar;
 import de.monticore.grammar.grammar._symboltable.MCGrammarSymbol;
 import de.monticore.grammar.grammar_withconcepts.Grammar_WithConceptsMill;
+import de.monticore.grammar.grammar_withconcepts.Grammar_WithConceptsMillFix;
 import de.monticore.grammar.grammar_withconcepts._cocos.Grammar_WithConceptsCoCoChecker;
 import de.monticore.grammar.grammar_withconcepts._symboltable.Grammar_WithConceptsPhasedSTC;
+import de.monticore.grammar.grammar_withconcepts._symboltable.Grammar_WithConceptsPhasedSTCFix;
 import de.monticore.grammar.grammar_withconcepts._symboltable.IGrammar_WithConceptsGlobalScope;
 import de.monticore.io.FileReaderWriter;
 import de.monticore.io.FileReaderWriterFix;
@@ -1284,7 +1285,7 @@ public class MontiCoreScript extends Script implements GroovyRunner {
     return scope;  }
 
   public IGrammar_WithConceptsGlobalScope createMCGlobalScope(MCPath modelPath) {
-    Grammar_WithConceptsMill.init();
+    Grammar_WithConceptsMillFix.initFix(); // TODO: replace with Grammar_WithConceptsMill.init(); after release 7.10.0
     IGrammar_WithConceptsGlobalScope scope = Grammar_WithConceptsMill.globalScope();
     // reset global scope
     scope.clear();
