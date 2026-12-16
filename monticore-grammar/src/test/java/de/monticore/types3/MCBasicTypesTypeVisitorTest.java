@@ -7,11 +7,11 @@ import de.monticore.expressions.combineexpressionswithliterals._symboltable.ICom
 import de.monticore.runtime.junit.MCAssertions;
 import de.monticore.symbols.oosymbols._symboltable.IOOSymbolsScope;
 import de.monticore.symbols.oosymbols._symboltable.OOTypeSymbol;
-import de.monticore.symboltable.IGlobalScope;
 import de.monticore.types.check.SymTypeExpression;
 import de.monticore.types.mcbasictypes._ast.ASTMCQualifiedName;
 import de.monticore.types.mcbasictypes._ast.ASTMCReturnType;
 import de.monticore.types.mcbasictypes._ast.ASTMCType;
+import de.monticore.types3.util.DefsTypesForTests;
 import de.se_rwth.commons.logging.Log;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
@@ -127,19 +127,21 @@ public class MCBasicTypesTypeVisitorTest
 
   protected OOTypeSymbol createOOTypeSym(String name, IOOSymbolsScope enclosingScope,
                                          Supplier<ICombineExpressionsWithLiteralsScope> scopeBuilder) {
-    ICombineExpressionsWithLiteralsScope s1 = scopeBuilder.get();
-    s1.setEnclosingScope(enclosingScope);
-    s1.setName(name);
+    // Create spanned scope via lambda (with the same name)
+    ICombineExpressionsWithLiteralsScope spannedScope = scopeBuilder.get();
+    spannedScope.setName(name);
 
-    enclosingScope.addSubScope(s1);
+    // Create new symbol
+    OOTypeSymbol ret = DefsTypesForTests.oOtype(name);
+    // Set the spanned symbol (might be an artifactScope)
+    spannedScope.setSpanningSymbol(ret);
+    ret.setSpannedScope(spannedScope);
+    // Place symbol+spanned scope into enclosing scope
+    DefsTypesForTests.inScope(enclosingScope, ret);
 
-    OOTypeSymbol ret = CombineExpressionsWithLiteralsMill.oOTypeSymbolBuilder()
-            .setName(name)
-            .setEnclosingScope(enclosingScope)
-            .setSpannedScope(s1)
-            .build();
-    s1.setSpanningSymbol(ret);
-    enclosingScope.add(ret);
+    // and cause the test to fail (same symbol table structure as MCGen)
+    ret.setIsStatic(false);
+
     return ret;
   }
 
