@@ -68,7 +68,7 @@ public class CompKindOfComponentType extends CompKindExpression {
   @Override
   public CompKindOfComponentType deepClone(@NonNull ComponentTypeSymbol component) {
     CompKindOfComponentType clone = new CompKindOfComponentType(component);
-    getSourceNode().ifPresent(clone::setSourceNode);
+    clone.copySourceInfo(getSourceInfo());
     clone.addArgument(getArguments());
     clone.bindParams();
     return clone;
