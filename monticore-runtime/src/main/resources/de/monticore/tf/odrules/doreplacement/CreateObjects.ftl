@@ -4,9 +4,25 @@
   ${requirement.type} _${requirement.getObject()}_${requirement.attribute} = m.${requirement.getObject()}.${requirement.getGetter()}();
 </#list>
 
+<#-- Already existing (matched) nodes may be moved into a newly created object. They are only detached
+     from their old parent when the attributes are changed, i.e. after the creation of the objects.
+     As the removal from the old parent has to be notified before the addition to the new parent (otherwise,
+     the node is considered to be dangling), the notifications of created objects containing moved nodes
+     are sent after the attribute changes, s. DoReplacement. All notifications of such an object are
+     postponed together to keep the order of its list modifications. -->
+List<Runnable> movedNodeNotifications = new ArrayList<>();
+
 <#list ast.getReplacement().getCreateObjectsList() as create>
 <#assign isWithinOpt = hierarchyHelper.isWithinOptionalStructure(create.getName())>
 <#assign isWithinList = hierarchyHelper.isWithinListStructure(create.getName())>
+<#assign containsMovedNodes = false>
+<#list ast.getReplacement().getChangesList() as change>
+  <#if change.getObjectName() == create.getName() && change.isPresentValue() && change.isComposite()
+      && !change.isPrimitiveType() && !change.isValueStringList() && !change.isCopy()
+      && !hierarchyHelper.isCreatedObject(ast.getReplacement(), change.getValue())>
+    <#assign containsMovedNodes = true>
+  </#if>
+</#list>
 
   <#if !isWithinList>
   if (!is_${create.getName()}_fix) {
@@ -79,7 +95,8 @@
               <#else>
       delayedAttachmentNotifications.add(p -> this.modelAccessor.notifyModification(p, "${change.getAttributeName()}", ModificationOp.SET, null, ${changeGetValue}));
               </#if>
-              <#if hierarchyHelper.isCreatedObject(ast.getReplacement(), change.getValue())>
+              <#if hierarchyHelper.isCreatedObject(ast.getReplacement(), change.getValue())
+                  || (change.isComposite() && !change.isPrimitiveType() && !change.isValueStringList())>
       delayedAttachmentNotifications.add(p -> this.modelAccessor.notifyNodeAttach(${changeGetValue}, p));
               </#if>
             </#if>
@@ -90,7 +107,11 @@
       </#list>
       m.${create.getName()} = <#if isWithinOpt>Optional.of(</#if>builder.build()<#if isWithinOpt>)</#if>;
       this.modelAccessor.notifyNodeCreation(m.${create.getName()}<#if isWithinOpt>.get()</#if>);
+      <#if containsMovedNodes>
+      movedNodeNotifications.add(() -> delayedAttachmentNotifications.forEach(n -> n.accept(m.${create.getName()}<#if isWithinOpt>.get()</#if>)));
+      <#else>
       delayedAttachmentNotifications.forEach(n -> n.accept(m.${create.getName()}<#if isWithinOpt>.get()</#if>));
+      </#if>
   <#else>
     // TODO: There exists no builder for ${create.getType()}s - check if this is set from external
   </#if>

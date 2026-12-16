@@ -1,5 +1,6 @@
 package indices;
 
+import de.monticore.ast.ASTNode;
 import de.monticore.runtime.junit.TestWithMCLanguage;
 import de.monticore.tf.*;
 import de.monticore.tf.runtime.inc.ModelAccessor;
@@ -10,6 +11,7 @@ import mc.testcases.statechart.statechart._parser.StatechartParser;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -388,5 +390,130 @@ public class IndexIncrementalUpdateTest {
     testListener.assertTransformationEndCall(11, call -> {
       assertEquals("de.monticore.tf.CopyTransitionToSubstate", call.transformationName());
     });
+  }
+
+  /**
+   * Moves all (matched) top-level states into a newly created state.
+   * The moved states must remain in the CandidateIndex and refer to their new parent.
+   */
+  @Test
+  public void testMoveListIntoCreatedState() throws IOException {
+    StatechartParser px = StatechartMill.parser();
+    Optional<ASTStatechart> sc = px.parse("src/test/resources/trafo/PedestrianLight.sc");
+
+    assertTrue(sc.isPresent());
+    assertFalse(px.hasErrors());
+
+    List<ASTState> movedStates = List.copyOf(sc.get().getStateList());
+    assertEquals(2, movedStates.size());
+
+    ModelAccessor ma = new ModelAccessor(StatechartMill::inheritanceTraverser, sc.get());
+    IncrementalTestListener testListener = new IncrementalTestListener();
+    ma.attachListener(testListener);
+
+    assertTrue(new WrapStatesInNewState(ma).set_$newState("Wrapper").doAll());
+
+    assertEquals(1, sc.get().getStateList().size());
+    ASTState wrapper = sc.get().getState(0);
+    assertEquals("Wrapper", wrapper.getName());
+    assertEquals(movedStates, wrapper.getStateList());
+
+    // Each state is added to the new state at its own index
+    List<IncrementalTestListener.ASTNodeListModificationCall> additions =
+        listAdditions(testListener, wrapper);
+    assertEquals(movedStates, additions.stream().map(c -> c.newValue()).toList());
+    assertEquals(List.of(0, 1), additions.stream().map(c -> c.idx()).toList());
+
+    assertMovedInto(movedStates, sc.get(), wrapper, ma, testListener);
+
+    // Subsequent transformations on the same ModelAccessor still find the moved states
+    assertTrue(new CreateInnerStateWithInnerState(ma).set_$outer("PedestrianLightOff")
+        .set_$inner("PedestrianLightBroken").set_$inner2("Exploded").doAll());
+    assertEquals("PedestrianLightBroken",
+        movedStates.get(0).getStateList().get(0).getName());
+  }
+
+  /**
+   * Moves a single (matched) top-level state into a newly created state.
+   */
+  @Test
+  public void testMoveIntoCreatedState() throws IOException {
+    StatechartParser px = StatechartMill.parser();
+    Optional<ASTStatechart> sc = px.parse("src/test/resources/trafo/PedestrianLight.sc");
+
+    assertTrue(sc.isPresent());
+    assertFalse(px.hasErrors());
+
+    ModelAccessor ma = new ModelAccessor(StatechartMill::inheritanceTraverser, sc.get());
+    IncrementalTestListener testListener = new IncrementalTestListener();
+    ma.attachListener(testListener);
+
+    WrapStateInNewState trafo = new WrapStateInNewState(ma).set_$newState("Wrapper");
+    assertTrue(trafo.doPatternMatching());
+    trafo.doReplacement();
+
+    ASTState wrapper = sc.get().getStateList().stream()
+        .filter(s -> s.getName().equals("Wrapper")).findAny().orElseThrow();
+    assertEquals(2, sc.get().getStateList().size());
+    assertEquals(1, wrapper.getStateList().size());
+
+    assertEquals(1, listAdditions(testListener, wrapper).size());
+    assertMovedInto(wrapper.getStateList(), sc.get(), wrapper, ma, testListener);
+  }
+
+  /** The list modifications adding an element to the given node */
+  protected List<IncrementalTestListener.ASTNodeListModificationCall> listAdditions(
+      IncrementalTestListener testListener, ASTState node) {
+    return testListener.getNotifications().stream()
+        .filter(IncrementalTestListener.ASTNodeListModificationCall.class::isInstance)
+        .map(IncrementalTestListener.ASTNodeListModificationCall.class::cast)
+        .filter(c -> c.node() == node && c.modificationType() == ModificationOp.SET)
+        .toList();
+  }
+
+  /**
+   * Checks that the states were moved from the old to the new (newly created) parent:
+   * a node is first detached from its old and then attached to its new parent, and only the new
+   * parent was added to the indices.
+   */
+  protected void assertMovedInto(List<ASTState> movedStates, ASTStatechart oldParent,
+      ASTState newParent, ModelAccessor ma, IncrementalTestListener testListener) {
+    assertEquals(5, ma.getCandidateIndex().getCandidateNodes(ASTState.class).size());
+    assertEquals(38, ma.getCandidateIndex().getAllNodes().size());
+    assertSame(oldParent, ma.getParentIndex().getParent(newParent));
+
+    for (ASTState moved : movedStates) {
+      assertTrue(ma.getCandidateIndex().getCandidateNodes(ASTState.class).contains(moved));
+      assertSame(newParent, ma.getParentIndex().getParent(moved));
+
+      int detach = testListener.getNotifications()
+          .indexOf(new IncrementalTestListener.ASTNodeDetachCall(moved, oldParent));
+      int attach = testListener.getNotifications()
+          .indexOf(new IncrementalTestListener.ASTNodeAttachCall(moved, newParent));
+      assertTrue(detach >= 0, "missing detach of " + moved.getName());
+      assertTrue(attach >= 0, "missing attach of " + moved.getName());
+      assertTrue(detach < attach, "detach has to precede attach of " + moved.getName());
+
+      // The list modifications follow the same order: removed from the old, then added to the new
+      int removal = indexOfListModification(testListener, oldParent, moved, null);
+      int addition = indexOfListModification(testListener, newParent, null, moved);
+      assertTrue(removal >= 0, "missing removal of " + moved.getName());
+      assertTrue(removal < detach, "removal has to precede detach of " + moved.getName());
+      assertTrue(detach < addition, "detach has to precede addition of " + moved.getName());
+      assertTrue(addition < attach, "addition has to precede attach of " + moved.getName());
+    }
+  }
+
+  /** The position of the list modification of the node with the given values, -1 if absent */
+  protected int indexOfListModification(IncrementalTestListener testListener, ASTNode node,
+      ASTNode oldValue, ASTNode newValue) {
+    List<IncrementalTestListener.NotificationRecord> calls = testListener.getNotifications();
+    for (int i = 0; i < calls.size(); i++) {
+      if (calls.get(i) instanceof IncrementalTestListener.ASTNodeListModificationCall c
+          && c.node() == node && c.oldValue() == oldValue && c.newValue() == newValue) {
+        return i;
+      }
+    }
+    return -1;
   }
 }

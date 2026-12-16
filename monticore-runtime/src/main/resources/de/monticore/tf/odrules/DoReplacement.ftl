@@ -17,6 +17,9 @@ ${tc.include("de.monticore.tf.odrules.doreplacement.CreateObjects")}
     // update attributes
 ${tc.include("de.monticore.tf.odrules.doreplacement.ChangeAttributeValues")}
 
+    // notify about existing nodes, which were moved into created objects
+    movedNodeNotifications.forEach(Runnable::run);
+
 <#if ast.getDoStatement()?has_content>
     // execute do statements
     // TODO: How should we handle change notifications for DoStatements
