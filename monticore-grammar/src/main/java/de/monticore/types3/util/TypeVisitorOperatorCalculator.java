@@ -899,8 +899,9 @@ public class TypeVisitorOperatorCalculator {
       SymTypeExpression right
   ) {
     SymTypeExpression result =
-        TypeVisitorLifting.liftDefault(this::calculateAssignment)
-            .apply(left, right);
+        TypeVisitorLifting.liftForNonNormalized(
+            TypeVisitorLifting.liftForObscure(this::calculateAssignment)
+        ).apply(left, right);
     return obscure2Empty(result);
   }
 
