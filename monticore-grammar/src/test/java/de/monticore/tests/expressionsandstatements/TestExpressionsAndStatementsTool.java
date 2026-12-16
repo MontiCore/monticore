@@ -22,6 +22,9 @@ import de.monticore.statements.mclowlevelstatements.interpreter.MCLowLevelStatem
 import de.monticore.statements.mcvardeclarationstatements.interpreter.MCVarDeclarationStatementsInterpreter;
 import de.monticore.symbols.basicsymbols.BasicSymbolsMill;
 import de.monticore.symboltable.ImportStatement;
+import de.monticore.temporal.parsing.isotemporals4parsing.ISOTemporals4ParsingMill;
+import de.monticore.temporal.temporalbasis.TemporalBasisMill;
+import de.monticore.temporal.temporalbasis.interpreter.TemporalBasisInterpreter;
 import de.monticore.tests.expressionsandstatements._ast.ASTBehaviorInput;
 import de.monticore.tests.expressionsandstatements._symboltable.IExpressionsAndStatementsArtifactScope;
 import de.monticore.tests.expressionsandstatements._visitor.ExpressionsAndStatementsTraverser;
@@ -71,12 +74,31 @@ public class TestExpressionsAndStatementsTool
   protected static final Path GENERATED_CLASS_DIR =
       Path.of("target", "codegen-test", "class");
 
-  protected CodeGenerator generator =
-      new ExpressionsAndStatementsJavaGenerator();
+  protected CodeGenerator generator;
 
-  protected TestJavaCompiler javaCompiler = new TestJavaCompiler();
+  protected TestJavaCompiler javaCompiler;
+
+  protected InterpreterAccess4Tests interpreter;
 
   public TestExpressionsAndStatementsTool() {
+    this(false);
+  }
+
+  /**
+   * Constructor that also initializes the attributes.
+   * @param withLog whether interpreter with Log should be used
+   */
+  public TestExpressionsAndStatementsTool(boolean withLog) {
+    // initialize attributes
+    this.generator = new ExpressionsAndStatementsJavaGenerator();
+    this.javaCompiler = new TestJavaCompiler();
+    if (withLog) {
+      initializeInterpreterWithLog();
+    }
+    else {
+      initializeInterpreter();
+    }
+
     // assure the directories exist
     try {
       Files.createDirectories(GENERATED_SOURCE_DIR);
@@ -92,12 +114,14 @@ public class TestExpressionsAndStatementsTool
     ExpressionsAndStatementsMill.reset();
     ExpressionsAndStatementsMill.init();
     ExpressionsAndStatementsMill.globalScope().clear();
+    ISOTemporals4ParsingMill.init();
 
     // TypeCheck
     ExpressionsAndStatementsTypeCheck3.init();
 
     // Symbols
     BasicSymbolsMill.initializePrimitives();
+    TemporalBasisMill.initializeTemporalSymbols();
   }
 
   @Override
@@ -118,6 +142,7 @@ public class TestExpressionsAndStatementsTool
     // default imports
     as.addImports(new ImportStatement("java.lang", true));
     as.addImports(new ImportStatement("java.util", true));
+    as.addImports(new ImportStatement("de.monticore.temporal", true));
   }
 
   @Override
@@ -317,6 +342,10 @@ public class TestExpressionsAndStatementsTool
 
   // Interpreter
 
+  public InterpreterAccess4Tests getInterpreter() {
+    return this.interpreter;
+  }
+
   /**
    * Given a model, this will interpret it and return the result.
    *
@@ -325,12 +354,7 @@ public class TestExpressionsAndStatementsTool
    * @return the interpreted result
    */
   public MCValue interpret(ASTBehaviorInput ast, boolean withLog) {
-    // setup
-    InterpreterAccess4Tests interpreter = withLog ?
-        initializeInterpreterWithLog() :
-        initializeInterpreter();
-    // actually interpret
-    MCValue value = interpreter.interpretNode(ast);
+    MCValue value = this.interpreter.interpretNode(ast);
     assertNoFindings();
     assertNotNull(value);
     return value;
@@ -340,13 +364,15 @@ public class TestExpressionsAndStatementsTool
     return interpret(ast, false);
   }
 
-  public InterpreterAccess4Tests initializeInterpreter() {
+  protected void initializeInterpreter() {
     InterpreterDataForBasicSymbols iData = new InterpreterDataForBasicSymbols();
     ExpressionsAndStatementsTraverser traverser = ExpressionsAndStatementsMill.inheritanceTraverser();
     traverser.setExpressionsBasisHandler(new ExpressionsBasisInterpreter(iData));
     traverser.setCommonExpressionsHandler(new CommonExpressionsInterpreter(iData));
     traverser.setAssignmentExpressionsHandler(new AssignmentExpressionsInterpreter(iData));
     traverser.setMCCommonLiteralsHandler(new MCCommonLiteralsInterpreter(iData));
+    traverser.setTemporalBasisHandler(new TemporalBasisInterpreter(iData));
+    traverser.add4TemporalBasis(new TemporalBasisInterpreter(iData));
     traverser.setSetExpressionsHandler(new SetExpressionsInterpreter(iData));
     traverser.setBitExpressionsHandler(new BitExpressionsInterpreter(iData));
     traverser.setLambdaExpressionsHandler(new LambdaExpressionsInterpreter(iData));
@@ -356,19 +382,16 @@ public class TestExpressionsAndStatementsTool
     traverser.setMCLowLevelStatementsHandler(new MCLowLevelStatementsInterpreter(iData));
     traverser.setMCVarDeclarationStatementsHandler(new MCVarDeclarationStatementsInterpreter(iData));
     traverser.setExpressionsAndStatementsHandler(new ExpressionsAndStatementsInterpreter(iData));
-    InterpreterAccess4Tests access =
-        new InterpreterAccess4Tests(traverser, iData);
-    return access;
+    this.interpreter = new InterpreterAccess4Tests(traverser, iData);
   }
 
-  protected InterpreterAccess4Tests initializeInterpreterWithLog() {
-    InterpreterAccess4Tests access = initializeInterpreter();
+  protected void initializeInterpreterWithLog() {
+    initializeInterpreter();
     ExpressionsAndStatementsTraverser traverser =
-        (ExpressionsAndStatementsTraverser) access.getTraverser();
+        (ExpressionsAndStatementsTraverser) this.interpreter.getTraverser();
     traverser.add4ExpressionsBasis(
-        new ExpressionCalculationLogVisitor(access.getInterpreterData())
+        new ExpressionCalculationLogVisitor(this.interpreter.getInterpreterData())
     );
-    return access;
   }
 
 }

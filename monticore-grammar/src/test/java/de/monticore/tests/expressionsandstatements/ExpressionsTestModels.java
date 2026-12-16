@@ -4,6 +4,7 @@ package de.monticore.tests.expressionsandstatements;
 import de.monticore.rte.tuples.Tuple2;
 import org.junit.jupiter.params.provider.Arguments;
 
+import java.time.*;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -17,16 +18,17 @@ public class ExpressionsTestModels {
 
   static public Stream<Arguments> getExpressionsCases() {
     return Stream.of(
-        getArithmeticCases(),
-        getComparisonCases(),
-        getLogicalCases(),
-        getBitExpressionsCases(),
-        getOptionalOperatorCases(),
-        getOptionalSimilarOperatorCases(),
-        getTupleCases(),
-        getOCLExpressionsCases(),
-        getSetExpressionsCases(),
-        getTypeCastingCases()
+      getArithmeticCases(),
+      getComparisonCases(),
+      getLogicalCases(),
+      getBitExpressionsCases(),
+      getOptionalOperatorCases(),
+      getOptionalSimilarOperatorCases(),
+      getTupleCases(),
+      getOCLExpressionsCases(),
+      getSetExpressionsCases(),
+      getTypeCastingCases(),
+      getTemporalCases()
     ).flatMap(s -> s);
   }
 
@@ -267,6 +269,70 @@ public class ExpressionsTestModels {
         // Union + Lambda
         Arguments.of("((() -> (double | float)) () ->  5)() + 2", 7.0),
         Arguments.of("((((() -> double) | (() -> float))) () ->  5)() + 2", 7.0)
+    );
+  }
+
+  static public Stream<Arguments> getTemporalCases() {
+    return Stream.of(
+        // Date
+        Arguments.of("d\"2026-11-20\"",
+            LocalDate.of(2026, 11, 20)
+        ),
+        Arguments.of("d\"12.2017\"", YearMonth.of(2017, 12)),
+        Arguments.of("d\"1312\"", Year.of(1312)),
+        // Time
+        Arguments.of("d\"10:15:30\"", LocalTime.of(10, 15, 30)),
+        Arguments.of("d\"12:36:00+01:00\"",
+            OffsetTime.of(LocalTime.of(12, 36), ZoneOffset.of("+01:00"))
+        ),
+        // DateTime
+        Arguments.of("d\"2038-01-01T00:00:00\"",
+            LocalDateTime.of(
+                LocalDate.of(2038, 1, 1),
+                LocalTime.of(0, 0, 0)
+            )
+        ),
+        Arguments.of("d\"2038-01-01T00:00:00+01:00\"",
+            OffsetDateTime.of(
+                LocalDate.of(2038, 1, 1),
+                LocalTime.of(0, 0, 0),
+                ZoneOffset.of("+01:00")
+            )
+        ),
+        // lessThan
+        Arguments.of("d\"11:00:00\" < localTime", true),
+        Arguments.of("d\"12:00:00\" < localTime", false),
+        Arguments.of("d\"1999-12-30\" < localDate", true),
+        Arguments.of("mcPeriod1 < mcPeriod2", true),
+        // greaterThan
+        Arguments.of("d\"13:00:00\" > localTime", true),
+        Arguments.of("d\"12:00:00\" > localTime", false),
+        Arguments.of("d\"2000-01-02\" > localDate", true),
+        Arguments.of("mcPeriod1 > mcPeriod2", false),
+        // equals
+        Arguments.of("d\"12:00:00\" == localTime", true),
+        Arguments.of("localTime == localTime", true),
+        Arguments.of("d\"2000-01-01\" == localDate", true),
+        Arguments.of("localDate == localDate", true),
+        Arguments.of("mcPeriod1 == mcPeriod2", false),
+        // notEquals
+        Arguments.of("d\"12:00:01\" != localTime", true),
+        Arguments.of("localTime != localTime", false),
+        Arguments.of("d\"2000-01-02\" != localDate", true),
+        Arguments.of("localDate != localDate", false),
+        Arguments.of("mcPeriod1 != mcPeriod2", true),
+        // lessEqual
+        Arguments.of("d\"11:00:00\" <= localTime", true),
+        Arguments.of("d\"12:00:01\" <= localTime", false),
+        Arguments.of("d\"1999-12-30\" <= localDate", true),
+        Arguments.of("d\"2000-01-02\" <= localDate", false),
+        Arguments.of("mcPeriod1 <= mcPeriod2", true),
+        // greaterEqual
+        Arguments.of("d\"12:00:01\" >= localTime", true),
+        Arguments.of("d\"11:59:59\" >= localTime", false),
+        Arguments.of("d\"2000-01-02\" >= localDate", true),
+        Arguments.of("d\"1999-12-30\" >= localDate", false),
+        Arguments.of("mcPeriod1 >= mcPeriod2", false)
     );
   }
 
