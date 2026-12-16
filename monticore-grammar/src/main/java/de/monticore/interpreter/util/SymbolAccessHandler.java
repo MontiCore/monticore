@@ -12,6 +12,7 @@ import de.monticore.interpreter.setters.MISetter;
 import de.monticore.interpreter.setters.MISetterBoolean;
 import de.monticore.interpreter.setters.MISetterDouble;
 import de.monticore.interpreter.setters.MISetterInt;
+import de.monticore.interpreter.setters.MISetterValue;
 import de.monticore.interpreter.values.MCValueFunctionOfMethodHandle;
 import de.monticore.symbols.basicsymbols._symboltable.FunctionSymbol;
 import de.monticore.symbols.basicsymbols._symboltable.TypeSymbol;
@@ -67,8 +68,7 @@ public class SymbolAccessHandler {
   ) {
     MICalculation getter;
     Optional<MISetter> setter = Optional.empty();
-    if (TypeDispatcherHotfix.isVariableSymbol(exprSourceSym)) {
-      VariableSymbol varSym = (VariableSymbol) exprSourceSym;
+    if (exprSourceSym instanceof VariableSymbol varSym) {
       if (isNativeJavaVariable(varSym)) {
         FieldSymbol fieldSym = (FieldSymbol) exprSourceSym;
         getter = createJavaFieldGetterOfStatic(fieldSym);
@@ -79,11 +79,9 @@ public class SymbolAccessHandler {
         setter = Optional.of(frameLayout.getVariableSetter(varSym));
       }
     }
-    else if (TypeDispatcherHotfix.isFunctionSymbol(exprSourceSym)) {
-      FunctionSymbol funcSym = (FunctionSymbol) exprSourceSym;
+    else if (exprSourceSym instanceof FunctionSymbol funcSym) {
       if (isNativeJavaFunction(funcSym)) {
-        if (TypeDispatcherHotfix.isMethodSymbol(funcSym)) {
-          MethodSymbol methodSym = (MethodSymbol) funcSym;
+        if (funcSym instanceof MethodSymbol methodSym) {
           final MethodHandle methodHandle = getHandleOfSymbol(methodSym);
           final MCValueFunctionOfMethodHandle staticMethodHandle =
               new MCValueFunctionOfMethodHandle(methodHandle);
@@ -116,13 +114,11 @@ public class SymbolAccessHandler {
     Optional<MISetter> setter = Optional.empty();
     if (objType.isObjectType() || objType.isGenericType()) {
       if (isNativeJavaType(objType.getTypeInfo())) {
-        if (TypeDispatcherHotfix.isFieldSymbol(exprSourceSym)) {
-          FieldSymbol fieldSym = (FieldSymbol) exprSourceSym;
+        if (exprSourceSym instanceof FieldSymbol fieldSym) {
           getter = createJavaFieldGetter(fieldSym, objCalc);
           setter = createJavaFieldSetter(fieldSym, objCalc);
         }
-        else if (TypeDispatcherHotfix.isMethodSymbol(exprSourceSym)) {
-          MethodSymbol methodSym = (MethodSymbol) exprSourceSym;
+        else if (exprSourceSym instanceof MethodSymbol methodSym) {
           MethodHandle methodHandle = getHandleOfSymbol(methodSym);
           final MCValueFunctionOfMethodHandle unboundMethod =
               new MCValueFunctionOfMethodHandle(methodHandle);
@@ -273,7 +269,7 @@ public class SymbolAccessHandler {
     }
 
     final BiConsumer<MIFrame, Object> genericSetter;
-    if (handle.type().parameterCount() == 0) {
+    if (handle.type().parameterCount() == 1) {
       // static
       genericSetter = (frame, value) -> {
         try {
@@ -329,7 +325,7 @@ public class SymbolAccessHandler {
       setter = (MISetterDouble) genericSetter::accept;
     }
     else {
-      setter = (frame, value) ->
+      setter = (MISetterValue) (frame, value) ->
           genericSetter.accept(frame, value.asNativeObject());
     }
     return Optional.of(setter);

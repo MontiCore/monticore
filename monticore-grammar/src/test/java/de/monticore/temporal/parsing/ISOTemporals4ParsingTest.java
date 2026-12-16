@@ -1,6 +1,7 @@
 /* (c) https://github.com/MontiCore/monticore */
 package de.monticore.temporal.parsing;
 
+import de.monticore.runtime.junit.MCAssertions;
 import de.monticore.temporal.parsing.isotemporals4parsingtest.ISOTemporals4ParsingTestMill;
 import de.monticore.temporal.parsing.isotemporals4parsingtest._parser.ISOTemporals4ParsingTestParser;
 import de.se_rwth.commons.logging.Finding;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import java.io.IOException;
 import java.util.stream.Stream;
 
 /**
@@ -53,7 +55,7 @@ public class ISOTemporals4ParsingTest {
   @DisplayName("Calendar Date and Time")
   @ParameterizedTest(name = "Input: {0}")
   @MethodSource("calendarDates")
-  public void testCalendarDate(String input) {
+  public void testCalendarDate(String input) throws IOException {
     checkValid(input);
   }
 
@@ -77,7 +79,7 @@ public class ISOTemporals4ParsingTest {
   @DisplayName("Calendar Date")
   @ParameterizedTest(name = "Input: {0}")
   @MethodSource("calendarDatesAndTimes")
-  public void testCalendarDateAndTime(String input) {
+  public void testCalendarDateAndTime(String input) throws IOException {
     checkValid(input);
   }
 
@@ -135,8 +137,8 @@ public class ISOTemporals4ParsingTest {
   @DisplayName("Calendar Date – no white space")
   @ParameterizedTest(name = "Input: {0}")
   @MethodSource("calendarDatesWS")
-  public void testCalendarDateWS(String input) {
-    checkInvalidWS(input);
+  public void testCalendarDateWS(String input) throws IOException {
+    checkInvalid(input);
   }
 
   protected static Stream<String> ordinalDates() {
@@ -163,7 +165,7 @@ public class ISOTemporals4ParsingTest {
   @DisplayName("Ordinal Date")
   @ParameterizedTest(name = "Input: {0}")
   @MethodSource("ordinalDates")
-  public void testOrdinalDate(String input) {
+  public void testOrdinalDate(String input) throws IOException {
     checkValid(input);
   }
 
@@ -184,8 +186,8 @@ public class ISOTemporals4ParsingTest {
   @DisplayName("Ordinal Date – no white space")
   @ParameterizedTest(name = "Input: {0}")
   @MethodSource("ordinalDatesWS")
-  public void testOrdinalDateWS(String input) {
-    checkInvalidWS(input);
+  public void testOrdinalDateWS(String input) throws IOException {
+    checkInvalid(input);
   }
 
   protected static Stream<String> weekDates() {
@@ -214,7 +216,7 @@ public class ISOTemporals4ParsingTest {
   @DisplayName("Week Date")
   @ParameterizedTest(name = "Input: {0}")
   @MethodSource("weekDates")
-  public void testWeekDate(String input) {
+  public void testWeekDate(String input) throws IOException {
     checkValid(input);
   }
 
@@ -241,8 +243,8 @@ public class ISOTemporals4ParsingTest {
   @DisplayName("Week Date – no white space")
   @ParameterizedTest(name = "Input: {0}")
   @MethodSource("weekDatesWS")
-  public void testWeekDateWS(String input) {
-    checkInvalidWS(input);
+  public void testWeekDateWS(String input) throws IOException {
+    checkInvalid(input);
   }
 
   protected static Stream<String> timeOnly() {
@@ -286,18 +288,91 @@ public class ISOTemporals4ParsingTest {
   @DisplayName("Time Only")
   @ParameterizedTest(name = "Input: {0}")
   @MethodSource("timeOnly")
-  public void testTimeOnly(String input) {
+  public void testTimeOnly(String input) throws IOException {
     checkValid(input);
   }
 
-  void checkValid(String input) {
-    Assertions.assertDoesNotThrow(() ->
-        isoParser.parse_String(input).orElseThrow());
+  protected static Stream<String> periods() {
+    return Stream.of(
+        "P2Y10M15DT10H30M20S",
+        "P1Y2M10DT2H30M",
+        "PT36H",
+        "P6W",
+        // decimal fraction of the lowest order component
+        "PT0.5H",
+        "PT1,5M",
+        "PT2.25S",
+        "P1YT0.5H",
+        // without T, M denotes minutes only after hours
+        "P22H30.5M",
+        "P1D22H30,5M"
+    );
   }
 
-  void checkInvalidWS(String input) {
-    var optTemporalExpression =
-        Assertions.assertDoesNotThrow(() -> isoParser.parse_String(input));
+  @DisplayName("Period")
+  @ParameterizedTest(name = "Input: {0}")
+  @MethodSource("periods")
+  public void testPeriod(String input) throws IOException {
+    checkValid(input);
+  }
+
+  // A decimal fraction needs digits in front of it
+  protected static Stream<String> periodsWithoutDigitsBeforeFraction() {
+    return Stream.of(
+        "P1Y.5M",
+        "P1Y,5M",
+        "PT.5H",
+        "P1D,5H",
+        "PT.5S",
+        "P.5S"
+    );
+  }
+
+  @DisplayName("Period – no digits before the fraction")
+  @ParameterizedTest(name = "Input: {0}")
+  @MethodSource("periodsWithoutDigitsBeforeFraction")
+  public void testPeriodWithoutDigitsBeforeFraction(String input) throws IOException {
+    checkInvalid(input);
+  }
+
+  // Without T, M is the month designator, and months cannot have a fractional part
+  protected static Stream<String> periodsWithFractionalMonths() {
+    return Stream.of(
+        "P3.5M",
+        "P2Y3,5M",
+        "P10D3.5M"
+    );
+  }
+
+  @DisplayName("Period – fractional months")
+  @ParameterizedTest(name = "Input: {0}")
+  @MethodSource("periodsWithFractionalMonths")
+  public void testPeriodWithFractionalMonths(String input) throws IOException {
+    checkInvalid(input);
+  }
+
+  protected static Stream<String> periodsWithoutDigits() {
+    return Stream.of(
+        "PW",
+        "PYD",
+        "PT1H.M"
+    );
+  }
+
+  @DisplayName("Period – designator without digits")
+  @ParameterizedTest(name = "Input: {0}")
+  @MethodSource("periodsWithoutDigits")
+  public void testPeriodWithoutDigits(String input) throws IOException {
+    checkInvalid(input);
+  }
+
+  void checkValid(String input) throws IOException {
+    isoParser.parse_String(input)
+        .orElseGet(MCAssertions::failAndPrintFindings);
+  }
+
+  void checkInvalid(String input) throws IOException {
+    var optTemporalExpression = isoParser.parse_String(input);
     Assertions.assertFalse(optTemporalExpression.isPresent());
     Assertions.assertTrue(Log.getFindingsCount() >= 1, () -> {
       StringBuilder sb = new StringBuilder();

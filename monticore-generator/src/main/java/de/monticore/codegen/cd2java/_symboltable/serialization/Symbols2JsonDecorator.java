@@ -13,9 +13,11 @@ import de.monticore.cdbasis._ast.ASTCDCompilationUnit;
 import de.monticore.cdbasis._ast.ASTCDType;
 import de.monticore.codegen.cd2java.AbstractCreator;
 import de.monticore.codegen.cd2java.AbstractDecorator;
+import de.monticore.codegen.cd2java.JavaDoc;
 import de.monticore.codegen.cd2java._symboltable.SymbolTableService;
 import de.monticore.codegen.cd2java._visitor.VisitorService;
 import de.monticore.codegen.cd2java.methods.MethodDecorator;
+import de.monticore.codegen.cd2java.mill.MillConstants;
 import de.monticore.generating.GeneratorEngine;
 import de.monticore.generating.templateengine.GlobalExtensionManagement;
 import de.monticore.generating.templateengine.StringHookPoint;
@@ -31,7 +33,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import static de.monticore.cd.codegen.CD2JavaTemplates.ANNOTATIONS;
 import static de.monticore.cd.codegen.CD2JavaTemplates.EMPTY_BODY;
+import static de.monticore.cd.codegen.CD2JavaTemplates.JAVADOC;
 import static de.monticore.cd.codegen.CD2JavaTemplates.VALUE;
 import static de.monticore.cd.facade.CDModifier.PROTECTED;
 import static de.monticore.cd.facade.CDModifier.PUBLIC;
@@ -149,6 +153,15 @@ public class Symbols2JsonDecorator extends AbstractDecorator {
     }
 
     this.replaceTemplate(EMPTY_BODY, constructor, new StringHookPoint(sb.toString()));
+    this.replaceTemplate(JAVADOC, constructor, JavaDoc.of(
+            "Handles the symbol tables of this language only,",
+            "i.e., not those of a sub language whose mill is initialized."
+        ).block("deprecated",
+            "use " + millName + "." + MillConstants.SYMBOLS2JSON + "() instead,"
+            + " which considers the initialized (sub) language"
+        ).asHP()
+    );
+    this.replaceTemplate(ANNOTATIONS, constructor, new StringHookPoint("@Deprecated"));
     constructors.add(constructor);
 
     List<ASTCDParameter> constructorParameters = new ArrayList<>();

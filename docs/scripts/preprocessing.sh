@@ -37,9 +37,9 @@ case " $* " in
     ln -s ../docs/stylesheets docs_wd/
     ln -s ../docs/scripts docs_wd/
     ln -s ../docs/img docs_wd/
-    # all images referenced in the root-Readme must be handled specially :(
-    mkdir -p docs_wd/docs/img
-    ln -s ../../../docs/img/MC_Symp_Banner.png docs_wd/docs/img/MC_Symp_Banner.png
+    # all images referenced in the docs or root-Readme must be handled specially :(
+    mkdir -p docs_wd/docs/
+    ln -s ../../docs/img docs_wd/docs
     ln -s ../docs/README.md docs_wd/
     # Link to the javadoc directories
     mkdir -p docs_wd/monticore-runtime
@@ -56,7 +56,7 @@ case " $* " in
     cp docs/README.md docs_wd/README.md
     # all images referenced in the root-Readme must be handled specially :(
     mkdir -p docs_wd/docs/img
-    cp docs/img/MC_Symp_Banner.png docs_wd/docs/img/MC_Symp_Banner.png
+    cp docs/img/* docs_wd/docs/img/
     echo "[INFO] Copied site design"
     # Copy the javadoc directories
     mkdir -p docs_wd/monticore-runtime
@@ -78,6 +78,16 @@ for SOURCE_DIR in "00.org" "docs" "monticore-grammar/src" "monticore-libraries/j
      if [ ! -f "$target_file" ]; then
        echo "--8<-- \"$filepath\"" > "$target_file"
      fi
+  done
+  find "$SOURCE_DIR" -type f \( -name "*.dot" \) | while read -r filepath; do
+    target_file="docs_wd/$filepath"
+    mkdir -p "$(dirname "$target_file")"
+    # turn dot files into svgs and include a zoom function
+    dot -Tsvg "$filepath" | sed '/<\/svg>/{
+                                r docs/scripts/svgzoom.xml
+                                a <\/svg>
+                                d
+                            }'  > "$target_file.svg"
   done
 done
 echo "[INFO] Created snippet files"

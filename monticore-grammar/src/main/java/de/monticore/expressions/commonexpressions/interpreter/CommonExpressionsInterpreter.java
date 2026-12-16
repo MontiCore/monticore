@@ -2,6 +2,7 @@
 package de.monticore.expressions.commonexpressions.interpreter;
 
 import com.google.common.base.Preconditions;
+import com.google.common.base.Throwables;
 import de.monticore.expressions.commonexpressions._ast.*;
 import de.monticore.expressions.commonexpressions._visitor.CommonExpressionsInheritanceHandler;
 import de.monticore.expressions.expressionsbasis._ast.ASTExpression;
@@ -17,7 +18,6 @@ import de.monticore.interpreter.signals.MCSignalReturn;
 import de.monticore.interpreter.util.InterpreterDataForBasicSymbols;
 import de.monticore.interpreter.util.InterpreterVisitorOperatorCalculator;
 import de.monticore.interpreter.util.SymbolAccessHandler;
-import de.monticore.interpreter.util.TypeDispatcherHotfix;
 import de.monticore.symbols.basicsymbols.interpreter.frames.MIFrameLayoutForBasicSymbols;
 import de.monticore.symbols.oosymbols._symboltable.FieldSymbol;
 import de.monticore.symbols.oosymbols._symboltable.MethodSymbol;
@@ -268,11 +268,11 @@ public class CommonExpressionsInterpreter
     // aka not static, but BasicSymbols count as non-relative,
     // even though they are technically not marked as static
     boolean isRelativToObject;
-    if (TypeDispatcherHotfix.isFieldSymbol(exprSourceSym)) {
-      isRelativToObject = !((FieldSymbol) exprSourceSym).isIsStatic();
+    if (exprSourceSym instanceof FieldSymbol fieldSym) {
+      isRelativToObject = !fieldSym.isIsStatic();
     }
-    else if (TypeDispatcherHotfix.isMethodSymbol(exprSourceSym)) {
-      isRelativToObject = !((MethodSymbol) exprSourceSym).isIsStatic();
+    else if (exprSourceSym instanceof MethodSymbol methodSym) {
+      isRelativToObject = !methodSym.isIsStatic();
     }
     else {
       isRelativToObject = false;
@@ -371,11 +371,16 @@ public class CommonExpressionsInterpreter
           ) || currentCallDepth <= callDepthPerMainThread
       ) {
         callDepth.set(callDepth.get() + 1);
-        result = recursiveCalc.calculate(currentFrame);
-        callDepth.set(callDepth.get() - 1);
+        try {
+          result = recursiveCalc.calculate(currentFrame);
+        }
+        finally {
+          callDepth.set(callDepth.get() - 1);
+        }
       }
       else {
         final MCValue[] resultStorage = new MCValue[1];
+        final Throwable[] throwableStorage = new Throwable[1];
         final Runnable recursiveRunnable = () -> {
           isOnCustomStack.set(true);
           resultStorage[0] = recursiveCalc.calculate(currentFrame);
@@ -387,6 +392,7 @@ public class CommonExpressionsInterpreter
             "interpreter",
             stackSizePerCustomThread
         );
+        t.setUncaughtExceptionHandler((thread, e) -> throwableStorage[0] = e);
         t.start();
         try {
           t.join();
@@ -394,6 +400,11 @@ public class CommonExpressionsInterpreter
         catch (InterruptedException e) {
           threadGroup.interrupt();
           Thread.currentThread().interrupt();
+        }
+        if (throwableStorage[0] != null) {
+          Throwables.throwIfUnchecked(throwableStorage[0]);
+          // should never occur
+          throw new IllegalStateException(throwableStorage[0]);
         }
         result = resultStorage[0];
       }

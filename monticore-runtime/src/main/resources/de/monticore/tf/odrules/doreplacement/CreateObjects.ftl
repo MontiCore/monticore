@@ -20,6 +20,19 @@
               <#assign changeGetValue = change.getValue()>
             <#elseif change.isValueStringList()>
               <#assign changeGetValue = change.getValue()>
+            <#elseif change.isValueWithinList()>
+              <#-- the value is a list child: add all matched elements in match order -->
+              <#assign listParent = hierarchyHelper.getListParent(change.getValue())>
+              <#if listParent?? && hierarchyHelper.isWithinOptionalStructure(listParent)>
+                <#-- opt [[ list [[ X ]] ]]: get_X() returns Optional<List<T>> -->
+                <#assign listExpr = "get_${change.getValue()}().orElse(Collections.emptyList())">
+              <#elseif change.isValueWithinOpt()>
+                <#-- list [[ opt [[ X ]] ]]: get_X() returns List<Optional<T>> -->
+                <#assign listExpr = "get_${change.getValue()}().stream().flatMap(Optional::stream).toList()">
+              <#else>
+                <#-- list [[ X ]]: get_X() returns List<T> -->
+                <#assign listExpr = "get_${change.getValue()}()">
+              </#if>
             <#else>
               <#assign changeGetValue = "m.${change.getValue()}">
               <#if hierarchyHelper.isWithinOptionalStructure(change.getObjectName()) || change.valueWithinOpt>
@@ -32,7 +45,25 @@
            the build method.
            To circumvent this, we delay the notifications by storing them in an intermediate supplier
            that is applied after the object is fully constructed. -->
-            <#if change.isCopy()>
+            <#if !change.isPrimitiveType() && !change.isValueStringList() && change.isValueWithinList()>
+      for (${change.getType()} d : ${listExpr}) {
+              <#if change.isCopy()>
+        ${change.getType()} newValue = d.deepClone();
+        delayedAttachmentNotifications.add(p -> notifyDeepClone(newValue));
+              <#else>
+        ${change.getType()} newValue = d;
+              </#if>
+        builder.${change.getSetter()}(newValue);
+              <#if change.isAttributeIterated()>
+        <#-- determine the index per element, as the list is already complete when the notification is sent -->
+        int valIdx = builder.${change.getGetter()}().size() - 1;
+        delayedAttachmentNotifications.add(p -> this.modelAccessor.notifyListModification(p, "${change.getAttributeName()}", valIdx, ModificationOp.SET, null, newValue));
+              <#else>
+        delayedAttachmentNotifications.add(p -> this.modelAccessor.notifyModification(p, "${change.getAttributeName()}", ModificationOp.SET, null, newValue));
+              </#if>
+        delayedAttachmentNotifications.add(p -> this.modelAccessor.notifyNodeAttach(newValue, p));
+      }
+            <#elseif change.isCopy()>
       ${change.getValueType()} cloneObj = ${changeGetValue}.deepClone();
       builder.${change.getSetter()}(cloneObj);
               <#if change.isAttributeIterated()>

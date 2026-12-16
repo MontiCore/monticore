@@ -1,10 +1,20 @@
 /* (c) https://github.com/MontiCore/monticore */
 package de.monticore.types3;
 
+import de.monticore.symbols.basicsymbols.BasicSymbolsMill;
+import de.monticore.symbols.basicsymbols._symboltable.IBasicSymbolsGlobalScope;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+
+import static de.monticore.types.check.SymTypeExpressionFactory.createUnion;
+import static de.monticore.types3.util.DefsTypesForTests._carSymType;
+import static de.monticore.types3.util.DefsTypesForTests._childSymType;
+import static de.monticore.types3.util.DefsTypesForTests._schoolSymType;
+import static de.monticore.types3.util.DefsTypesForTests._studentSymType;
+import static de.monticore.types3.util.DefsTypesForTests.inScope;
+import static de.monticore.types3.util.DefsTypesForTests.variable;
 
 public class AssignmentExpressionTypeVisitorTest extends AbstractTypeVisitorTest {
 
@@ -934,6 +944,41 @@ public class AssignmentExpressionTypeVisitorTest extends AbstractTypeVisitorTest
     checkErrorExpr("varintMetre = varintSecond", "0xA0179");
     checkErrorExpr("varintMetre = varint", "0xA0179");
     checkErrorExpr("varintMetre = 1.0m", "0xA0179");
+  }
+
+  @Test
+  public void deriveFromAssignmentExpressionUnion() {
+    IBasicSymbolsGlobalScope gs = BasicSymbolsMill.globalScope();
+    // (Student | Child) studentOrChild;
+    inScope(gs, variable("studentOrChild",
+        createUnion(_studentSymType, _childSymType)
+    ));
+    // (Car | School) carOrSchool;
+    inScope(gs, variable("carOrSchool",
+        createUnion(_carSymType, _schoolSymType)
+    ));
+    // (Car | School) carOrSchool2;
+    inScope(gs, variable("carOrSchool2",
+        createUnion(_carSymType, _schoolSymType)
+    ));
+
+    checkExpr("studentOrChild = varStudent", "Child | Student");
+    checkExpr("studentOrChild = varChild", "Child | Student");
+    checkExpr("studentOrChild = studentOrChild", "Child | Student");
+    checkExpr("carOrSchool = carOrSchool2", "Car | School");
+    checkExpr("varPerson = studentOrChild", "Person");
+  }
+
+  @Test
+  public void testInvalidAssignmentExpressionUnion() throws IOException {
+    IBasicSymbolsGlobalScope gs = BasicSymbolsMill.globalScope();
+    // (Student | Child) studentOrChild;
+    inScope(gs, variable("studentOrChild",
+        createUnion(_studentSymType, _childSymType)
+    ));
+
+    checkErrorExpr("studentOrChild = varPerson", "0xA0179");
+    checkErrorExpr("varStudent = studentOrChild", "0xA0179");
   }
 
 }

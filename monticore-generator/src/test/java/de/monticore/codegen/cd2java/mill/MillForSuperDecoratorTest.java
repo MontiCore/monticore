@@ -77,7 +77,7 @@ public class MillForSuperDecoratorTest extends DecoratorTestCase {
 
   @Test
   public void testMethodSize() {
-    assertEquals(9, millClass.getCDMethodList().size());
+    assertEquals(10, millClass.getCDMethodList().size());
   
     assertTrue(Log.getFindings().isEmpty());
   }
@@ -93,6 +93,7 @@ public class MillForSuperDecoratorTest extends DecoratorTestCase {
     getMethodBy("_parser", millClass);
     getMethodBy("_prettyPrint", millClass);
     getMethodBy("_typeDispatcher", millClass);
+    getMethodBy("_symbols2Json", millClass);
 
     assertTrue(Log.getFindings().isEmpty());
   }

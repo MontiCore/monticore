@@ -74,13 +74,12 @@ dependencies {
   testImplementation "org.junit.jupiter:junit-jupiter-api:$junit_version"
   testImplementation "org.junit.jupiter:junit-jupiter-params:$junit_version"
   testImplementation "org.junit.jupiter:junit-jupiter-engine:$junit_version"
-  testImplementation "de.monticore:class2mc:$previous_mc_version"
+  testImplementation "de.monticore:class2mc:$previous_class2mc_version"
   testRuntimeOnly "org.junit.platform:junit-platform-launcher:$junit_version"
   testImplementation project(":monticore-libraries:javagen-runtime")
-  testImplementation "de.monticore:class2mc:$previous_mc_version"
   // grammar test fixtures includes runtime test dependencies
   testFixturesApi testFixtures(project(":monticore-runtime"))
-  testFixturesImplementation "de.monticore:class2mc:$previous_mc_version"
+  testFixturesImplementation "de.monticore:class2mc:$previous_class2mc_version"
 }
 
 test {
@@ -140,6 +139,7 @@ def grammarDependencies = ext {
   AssignmentExpressions = ["ExpressionsBasis"]
   UMLModifier = ["UMLStereotype"]
   MCArrayTypes = ["MCBasicTypes"]
+  MCComponentTypes = ["MCSimpleGenericTypes", "CompSymbols"]
   MCSimpleGenericTypes = ["MCCollectionTypes"]
   MCCommonStatements = ["MCVarDeclarationStatements"]
   MCCollectionTypes = ["MCBasicTypes"]
@@ -337,6 +337,8 @@ checkArtifactsMCBasicTypes.dependsOn(checkArtifactsOOSymbols)
 
 checkArtifactsMCCollectionTypes.dependsOn(checkArtifactsMCBasicTypes)
 
+checkArtifactsMCComponentTypes.dependsOn(checkArtifactsMCSimpleGenericTypes, checkArtifactsCompSymbols)
+
 checkArtifactsMCFullGenericTypes.dependsOn(checkArtifactsMCSimpleGenericTypes)
 
 checkArtifactsMCSimpleGenericTypes.dependsOn(checkArtifactsMCCollectionTypes)
@@ -471,6 +473,8 @@ showArtifactsMCBasicTypes.dependsOn(showArtifactsMCBasics)
 showArtifactsMCBasicTypes.dependsOn(showArtifactsOOSymbols)
 
 showArtifactsMCCollectionTypes.dependsOn(showArtifactsMCBasicTypes)
+
+showArtifactsMCComponentTypes.dependsOn(showArtifactsMCSimpleGenericTypes, showArtifactsCompSymbols)
 
 showArtifactsMCFullGenericTypes.dependsOn(showArtifactsMCSimpleGenericTypes)
 

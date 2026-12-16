@@ -10,10 +10,7 @@ import de.monticore.literals.mccommonliterals._ast.ASTBooleanLiteral;
 import de.monticore.literals.mccommonliterals._ast.ASTStringLiteral;
 import de.monticore.literals.mcjavaliterals._ast.ASTIntLiteral;
 import de.monticore.tf.odrules.HierarchyHelper;
-import de.monticore.types.mcbasictypes._ast.ASTConstantsMCBasicTypes;
-import de.monticore.types.mcbasictypes._ast.ASTMCPrimitiveType;
-import de.monticore.types.mcbasictypes._ast.ASTMCQualifiedName;
-import de.monticore.types.mcsimplegenerictypes._ast.ASTMCBasicGenericType;
+import de.monticore.types.mcbasictypes._ast.*;
 import de.monticore.umlstereotype._ast.ASTStereoValue;
 import de.monticore.umlstereotype._ast.ASTStereotype;
 import de.se_rwth.commons.Names;
@@ -36,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 import static de.se_rwth.commons.StringTransformations.capitalize;
 import static de.monticore.tf.ruletranslation.Position.*;
@@ -250,10 +248,7 @@ public abstract class Rule2ODVisitor implements TFCommonsVisitor2 {
    */
   protected void doHandle(@Nonnull IPattern node, @Nonnull ASTODObject obj) {
     obj.setName(state.getNameGen().getNameForElement(node, state.getParents()));
-    List<String> qType =
-            Splitters.DOT.splitToList(node._getTFElementType().getName());
-    ASTMCBasicGenericType type = ODRulesMill.mCBasicGenericTypeBuilder().uncheckedBuild();
-    type.setNameList(qType);
+    ASTMCType type = createMCTypeForITFObject(node);
     obj.setType(type);
   }
 
@@ -325,9 +320,7 @@ public abstract class Rule2ODVisitor implements TFCommonsVisitor2 {
     objectRhs.setStereotype(list);
 
     // set type to IList
-    List<String> qType = Splitters.DOT.splitToList("de.monticore.tf.ast.IList");
-    ASTMCBasicGenericType type = ODRulesMill.mCBasicGenericTypeBuilder().uncheckedBuild();
-    type.setNameList(qType);
+    ASTMCType type = createMCTypeForITFObject(node);
     objectLhs.setType(type);
     objectRhs.setType(type);
 
@@ -360,9 +353,7 @@ public abstract class Rule2ODVisitor implements TFCommonsVisitor2 {
     objectRhs.setStereotype(opt);
 
     // set type to IOptional
-    List<String> qType = Splitters.DOT.splitToList("de.monticore.tf.ast.IOptional");
-    ASTMCBasicGenericType type = ODRulesMill.mCBasicGenericTypeBuilder().uncheckedBuild();
-    type.setNameList(qType);
+    ASTMCType type = createMCTypeForITFObject(node);
     objectLhs.setType(type);
     objectRhs.setType(type);
 
@@ -370,6 +361,16 @@ public abstract class Rule2ODVisitor implements TFCommonsVisitor2 {
     state.getHierarchyLHS().push(objectLhs);
     addObjectToRHS(objectRhs);
     state.getHierarchyRHS().push(objectRhs);
+  }
+
+  protected ASTMCType createMCTypeForITFObject(ITFObject tfObject) {
+    List<String> qType = switch (tfObject) {
+      case IList iList -> Splitters.DOT.splitToList("de.monticore.tf.ast.IList");
+      case IOptional iOptional -> Splitters.DOT.splitToList("de.monticore.tf.ast.IOptional");
+      default -> Splitters.DOT.splitToList(tfObject._getTFElementType().getName());
+    };
+    ASTMCQualifiedName qName = ODRulesMill.mCQualifiedNameBuilder().setPartsList(qType).build();
+    return ODRulesMill.mCQualifiedTypeBuilder().setMCQualifiedName(qName).build();
   }
 
   /**
@@ -437,6 +438,45 @@ public abstract class Rule2ODVisitor implements TFCommonsVisitor2 {
         return (ITFObject) elem;
       return getElementAsObject(elem, repSide);
     }
+  }
+
+  /**
+   * Checks whether the child exists on the LHS of the rule, i.e. whether a composition has to be
+   * created for it on the LHS (see {@link #isPresentOn}).
+   */
+  protected boolean isPresentOnLHS(ITFElement child) {
+    return isPresentOn(child, IReplacement::isPresentLhs, IReplacement::getLhs);
+  }
+
+  /**
+   * Checks whether the child exists on the RHS of the rule, i.e. whether a composition has to be
+   * created for it on the RHS (see {@link #isPresentOn}).
+   */
+  protected boolean isPresentOnRHS(ITFElement child) {
+    return isPresentOn(child, IReplacement::isPresentRhs, IReplacement::getRhs);
+  }
+
+  /**
+   * Checks whether the child exists on one side of the rule. Like
+   * {@link #getElementAsObject}, it looks through optionals and lists, which only group elements,
+   * and through replacements, which refer to the element of the side. A replacement may lack the
+   * side, also if nested in an optional or a list: e.g. in {@code opt [[ [[ x :- ]] ]]}, the
+   * element x is deleted and thus only exists on the LHS, in {@code opt [[ [[ :- x ]] ]]}, it is
+   * created and thus only exists on the RHS.
+   *
+   * @param child     the child of a pattern
+   * @param isPresent whether a replacement has the side
+   * @param side      the side of a replacement
+   * @return whether the child exists on the side
+   */
+  protected boolean isPresentOn(ITFElement child, Predicate<IReplacement> isPresent,
+      Function<IReplacement, ITFElement> side) {
+    if (child instanceof IReplacement replacement) {
+      return isPresent.test(replacement) && isPresentOn(side.apply(replacement), isPresent, side);
+    }
+    ITFElement elem = child.getTFElement();
+    // only patterns return themselves as their element
+    return elem == child || isPresentOn(elem, isPresent, side);
   }
 
   /**
@@ -625,8 +665,11 @@ public abstract class Rule2ODVisitor implements TFCommonsVisitor2 {
    */
   protected @Nonnull ASTODAttribute createAttributeForString(@Nonnull String name, boolean isOptional) {
     ASTODAttribute attribute = ODRulesMill.oDAttributeBuilder().uncheckedBuild();
-    ASTMCBasicGenericType type = ODRulesMill.mCBasicGenericTypeBuilder().uncheckedBuild();
-    type.setNameList(Splitters.DOT.splitToList("String"));
+    ASTMCQualifiedName typeName =
+        ODRulesMill.mCQualifiedNameBuilder().setPartsList(Splitters.DOT.splitToList("String"))
+            .build();
+    ASTMCQualifiedType type =
+        ODRulesMill.mCQualifiedTypeBuilder().setMCQualifiedName(typeName).build();
     attribute.setMCType(type);
     attribute.setName(name);
     attribute.setAttributeCardinality(ODRulesMill.cardinalityBuilder().uncheckedBuild());

@@ -21,6 +21,7 @@ import de.monticore.expressions.uglyexpressions.types3.UglyExpressionsTypeVisito
 import de.monticore.literals.mccommonliterals.types3.MCCommonLiteralsTypeVisitor;
 import de.monticore.ocl.oclexpressions.types3.OCLExpressionsCTTIVisitor;
 import de.monticore.ocl.oclexpressions.types3.OCLExpressionsTypeVisitor;
+import de.monticore.ocl.optionaloperators.types3.OptionalOperatorsCTTIVisitor;
 import de.monticore.ocl.optionaloperators.types3.OptionalOperatorsTypeVisitor;
 import de.monticore.ocl.setexpressions.types3.SetExpressionsCTTIVisitor;
 import de.monticore.ocl.setexpressions.types3.SetExpressionsTypeVisitor;
@@ -36,7 +37,9 @@ import de.monticore.types.mcfunctiontypes.types3.MCFunctionTypesTypeVisitor;
 import de.monticore.types.mcsimplegenerictypes.types3.MCSimpleGenericTypesTypeVisitor;
 import de.monticore.types.mcstructuraltypes.types3.MCStructuralTypesTypeVisitor;
 import de.monticore.types3.Type4Ast;
+import de.monticore.types3.Type4AstPersistent;
 import de.monticore.types3.generics.context.InferenceContext4Ast;
+import de.monticore.types3.generics.context.InferenceContext4AstPersistent;
 import de.monticore.visitor.ITraverser;
 
 public class CombineExpressionsWithLiteralsTypeTraverserFactory {
@@ -48,7 +51,7 @@ public class CombineExpressionsWithLiteralsTypeTraverserFactory {
   public CombineExpressionsWithLiteralsTraverser createTraverser(
       Type4Ast type4Ast
   ) {
-    return createTraverser(type4Ast, new InferenceContext4Ast());
+    return createTraverser(type4Ast, new InferenceContext4AstPersistent());
   }
 
   public CombineExpressionsWithLiteralsTraverser createTraverser(
@@ -69,8 +72,8 @@ public class CombineExpressionsWithLiteralsTypeTraverserFactory {
     TypeVisitorOperatorCalculator.init();
     TypeContextCalculator.init();
     CommonExpressionsLValueRelations.init();
-    Type4Ast type4Ast = new Type4Ast();
-    InferenceContext4Ast ctx4Ast = new InferenceContext4Ast();
+    Type4Ast type4Ast = new Type4AstPersistent();
+    InferenceContext4Ast ctx4Ast = new InferenceContext4AstPersistent();
     ITraverser traverser = new CombineExpressionsWithLiteralsTypeTraverserFactory()
         .createTraverser(type4Ast, ctx4Ast);
     // sets itself as delegate
@@ -84,7 +87,7 @@ public class CombineExpressionsWithLiteralsTypeTraverserFactory {
   public CombineExpressionsWithLiteralsTraverser createTraverserForOO(
       Type4Ast type4Ast
   ) {
-    return createTraverserForOO(type4Ast, new InferenceContext4Ast());
+    return createTraverserForOO(type4Ast, new InferenceContext4AstPersistent());
   }
 
   public CombineExpressionsWithLiteralsTraverser createTraverserForOO(
@@ -105,8 +108,8 @@ public class CombineExpressionsWithLiteralsTypeTraverserFactory {
     TypeVisitorOperatorCalculator.init();
     TypeContextCalculator.init();
     CommonExpressionsLValueRelations.init();
-    Type4Ast type4Ast = new Type4Ast();
-    InferenceContext4Ast ctx4Ast = new InferenceContext4Ast();
+    Type4Ast type4Ast = new Type4AstPersistent();
+    InferenceContext4Ast ctx4Ast = new InferenceContext4AstPersistent();
     ITraverser traverser = new CombineExpressionsWithLiteralsTypeTraverserFactory()
         .createTraverserForOO(type4Ast, ctx4Ast);
     // sets itself as delegate
@@ -150,6 +153,9 @@ public class CombineExpressionsWithLiteralsTypeTraverserFactory {
     }
     if (visitors.derOptionalOperators != null) {
       visitors.derOptionalOperators.setType4Ast(type4Ast);
+    }
+    else if (visitors.cTTIOptionalOperators != null) {
+      visitors.cTTIOptionalOperators.setType4Ast(type4Ast);
     }
     if (visitors.derSetExpressions != null) {
       visitors.derSetExpressions.setType4Ast(type4Ast);
@@ -225,6 +231,9 @@ public class CombineExpressionsWithLiteralsTypeTraverserFactory {
     if (visitors.cTTIOCLExpressions != null) {
       visitors.cTTIOCLExpressions.setContext4Ast(ctx4Ast);
     }
+    if (visitors.cTTIOptionalOperators != null) {
+      visitors.cTTIOptionalOperators.setContext4Ast(ctx4Ast);
+    }
     if (visitors.cTTISetExpressions != null) {
       visitors.cTTISetExpressions.setContext4Ast(ctx4Ast);
     }
@@ -246,7 +255,7 @@ public class CombineExpressionsWithLiteralsTypeTraverserFactory {
     visitors.derJavaClassExpressions = new JavaClassExpressionsTypeVisitor();
     visitors.derLambdaExpressions = new LambdaExpressionsTypeVisitor();
     visitors.cTTIOCLExpressions = new OCLExpressionsCTTIVisitor();
-    visitors.derOptionalOperators = new OptionalOperatorsTypeVisitor();
+    visitors.cTTIOptionalOperators = new OptionalOperatorsCTTIVisitor();
     visitors.cTTISetExpressions = new SetExpressionsCTTIVisitor();
     visitors.derStreamExpressions = new StreamExpressionsTypeVisitor();
     visitors.cTTITupleExpressions = new TupleExpressionsCTTIVisitor();
@@ -353,6 +362,10 @@ public class CombineExpressionsWithLiteralsTypeTraverserFactory {
     if (visitors.derOptionalOperators != null) {
       traverser.add4OptionalOperators(visitors.derOptionalOperators);
     }
+    else if (visitors.cTTIOptionalOperators != null) {
+      traverser.add4OptionalOperators(visitors.cTTIOptionalOperators);
+      traverser.setOptionalOperatorsHandler(visitors.cTTIOptionalOperators);
+    }
     if (visitors.derSetExpressions != null) {
       traverser.add4SetExpressions(visitors.derSetExpressions);
     }
@@ -444,6 +457,8 @@ public class CombineExpressionsWithLiteralsTypeTraverserFactory {
     public OCLExpressionsTypeVisitor derOCLExpressions;
 
     public OCLExpressionsCTTIVisitor cTTIOCLExpressions;
+
+    public OptionalOperatorsCTTIVisitor cTTIOptionalOperators;
 
     public OptionalOperatorsTypeVisitor derOptionalOperators;
 

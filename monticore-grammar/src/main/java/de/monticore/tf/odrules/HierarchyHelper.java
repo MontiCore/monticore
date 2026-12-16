@@ -166,8 +166,7 @@ public final class HierarchyHelper {
     // Search for every List in the given Objects
     for (ASTODObject object : objects) {
       if (object.isPresentType() &&
-              Util.printType(object.getType())
-                      .equals(listType)) {
+          object.getType().printType().equals(listType)) {
         childs = getListChilds(object);
         // If there is a name for the list, save it and the childnames of the
         // list
@@ -193,8 +192,7 @@ public final class HierarchyHelper {
     // Search for every List in the given Objects
     for (ASTODObject object : objects) {
       if (object.isPresentType() &&
-              Util.printType(object.getType())
-                      .equals(listType)) {
+          object.getType().printType().equals(listType)) {
         childs = getListChildsWithOptionals(object);
         // If there is a name for the list, save it and the childnames of the
         // list
@@ -249,8 +247,7 @@ public final class HierarchyHelper {
       // Do it recursively for each Optional or look if the name is present and
       // save it
       if (object.isPresentType() &&
-              Util.printType(object.getType())
-                      .equals(optionalType)) {
+          object.getType().printType().equals(optionalType)) {
         result.addAll(getListChilds(object));
       } else if (object.isPresentName()) {
         result.add(object.getName());
@@ -661,6 +658,54 @@ public final class HierarchyHelper {
 
   public boolean isWithinListStructure(String objectName) {
     return isWithinStructure(lhs, objectName, ODRuleStereotypes.LIST);
+  }
+
+  /**
+   * Checks if the objects with the given names belong to the same negative application condition
+   * of the LHS: both are within negative structures (not[[..]]-elements) and have the same
+   * innermost enclosing optional or list structure (or none). All negative structures of such a
+   * part of the pattern are matched together, thus their objects are matched injectively among
+   * each other, like the objects of the positive part.
+   *
+   * @param objectName1 the name of the first object
+   * @param objectName2 the name of the second object
+   * @return whether both objects belong to the same negative application condition
+   */
+  public boolean isInSameNegativeStructure(String objectName1, String objectName2) {
+    return isWithinNegativeStructure(lhs, objectName1)
+        && isWithinNegativeStructure(lhs, objectName2)
+        && getInnermostStructure(objectName1).equals(getInnermostStructure(objectName2));
+  }
+
+  /**
+   * Calculates the innermost optional or list structure of the LHS containing the object with the
+   * given name.
+   *
+   * @param objectName the object name
+   * @return the innermost structure containing the object, empty if the object is not within an
+   * optional or list structure
+   */
+  protected Optional<ASTODObject> getInnermostStructure(String objectName) {
+    return Util.getAllODObjects(lhs).stream()
+            .filter(odObj -> odObj.hasStereotype(ODRuleStereotypes.OPTIONAL)
+                || odObj.hasStereotype(ODRuleStereotypes.LIST))
+            .filter(structure -> isChild(structure, objectName))
+            // the structures containing the object are nested in each other: keep the inner one
+            .reduce((structure1, structure2) ->
+                isChild(structure1, structure2.getName()) ? structure2 : structure1);
+  }
+
+  /**
+   * Checks if the list structure containing the object with the given name is
+   * itself within an optional structure, e.g., opt [[ list [[ X ]] ]] in
+   * contrast to list [[ opt [[ X ]] ]].
+   *
+   * @param objectName the object name
+   * @return whether the list containing the object is within an optional structure
+   */
+  public boolean isListWithinOptionalStructure(String objectName) {
+    String listParent = getListParent(objectName);
+    return listParent != null && isWithinOptionalStructure(listParent);
   }
 
   /**

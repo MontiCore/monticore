@@ -11,7 +11,7 @@ import de.monticore.expressions.tupleexpressions.types3.TupleExpressionsCTTIVisi
 import de.monticore.expressions.uglyexpressions.types3.UglyExpressionsCTTIVisitor;
 import de.monticore.literals.mccommonliterals.types3.MCCommonLiteralsTypeVisitor;
 import de.monticore.ocl.oclexpressions.types3.OCLExpressionsTypeVisitor;
-import de.monticore.ocl.optionaloperators.types3.OptionalOperatorsTypeVisitor;
+import de.monticore.ocl.optionaloperators.types3.OptionalOperatorsCTTIVisitor;
 import de.monticore.ocl.setexpressions.types3.SetExpressionsCTTIVisitor;
 import de.monticore.regex.regextype.types3.RegExTypeTypeVisitor;
 import de.monticore.siunit.siunitliterals.types3.SIUnitLiteralsTypeVisitor;
@@ -23,14 +23,17 @@ import de.monticore.types.mcarraytypes.types3.MCArrayTypesTypeVisitor;
 import de.monticore.types.mcbasictypes.types3.MCBasicTypesTypeVisitor;
 import de.monticore.types.mccollectiontypes.types3.MCCollectionSymTypeRelations;
 import de.monticore.types.mccollectiontypes.types3.MCCollectionTypesTypeVisitor;
+import de.monticore.types.mcfullgenerictypes.types3.MCFullGenericTypesTypeVisitor;
 import de.monticore.types.mcfunctiontypes.types3.MCFunctionTypesTypeVisitor;
 import de.monticore.types.mcsimplegenerictypes.types3.MCSimpleGenericTypesTypeVisitor;
 import de.monticore.types.mcstructuraltypes.types3.MCStructuralTypesTypeVisitor;
 import de.monticore.types3.SymTypeRelations;
 import de.monticore.types3.Type4Ast;
+import de.monticore.types3.Type4AstPersistent;
 import de.monticore.types3.TypeCheck3;
 import de.monticore.types3.generics.TypeParameterRelations;
 import de.monticore.types3.generics.context.InferenceContext4Ast;
+import de.monticore.types3.generics.context.InferenceContext4AstPersistent;
 import de.monticore.types3.util.*;
 import de.monticore.visitor.ITraverser;
 import de.se_rwth.commons.logging.Log;
@@ -54,8 +57,8 @@ public class ExpressionsAndStatementsTypeCheck3 extends MapBasedTypeCheck3 {
 
     ExpressionsAndStatementsTraverser traverser =
         ExpressionsAndStatementsMill.inheritanceTraverser();
-    Type4Ast type4Ast = new Type4Ast();
-    InferenceContext4Ast ctx4Ast = new InferenceContext4Ast();
+    Type4Ast type4Ast = new Type4AstPersistent();
+    InferenceContext4Ast ctx4Ast = new InferenceContext4AstPersistent();
 
     // Literals
 
@@ -107,9 +110,12 @@ public class ExpressionsAndStatementsTypeCheck3 extends MapBasedTypeCheck3 {
     visOCLExpressions.setType4Ast(type4Ast);
     traverser.add4OCLExpressions(visOCLExpressions);
 
-    OptionalOperatorsTypeVisitor visOptionalOperators = new OptionalOperatorsTypeVisitor();
+    OptionalOperatorsCTTIVisitor visOptionalOperators =
+        new OptionalOperatorsCTTIVisitor();
     visOptionalOperators.setType4Ast(type4Ast);
+    visOptionalOperators.setContext4Ast(ctx4Ast);
     traverser.add4OptionalOperators(visOptionalOperators);
+    traverser.setOptionalOperatorsHandler(visOptionalOperators);
 
     SetExpressionsCTTIVisitor visSetExpressions = new SetExpressionsCTTIVisitor();
     visSetExpressions.setType4Ast(type4Ast);
@@ -136,6 +142,10 @@ public class ExpressionsAndStatementsTypeCheck3 extends MapBasedTypeCheck3 {
     MCCollectionTypesTypeVisitor visMCCollectionTypes = new MCCollectionTypesTypeVisitor();
     visMCCollectionTypes.setType4Ast(type4Ast);
     traverser.add4MCCollectionTypes(visMCCollectionTypes);
+
+    MCFullGenericTypesTypeVisitor visMCFullGenericTypes = new MCFullGenericTypesTypeVisitor();
+    visMCFullGenericTypes.setType4Ast(type4Ast);
+    traverser.add4MCFullGenericTypes(visMCFullGenericTypes);
 
     MCFunctionTypesTypeVisitor visMCFunctionTypes = new MCFunctionTypesTypeVisitor();
     visMCFunctionTypes.setType4Ast(type4Ast);

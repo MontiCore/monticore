@@ -2,6 +2,27 @@
 
 # Release Notes
 
+
+## MontiCore 7.10.0
+release: TBD
+
+## Additions
+* added `subTypeRestriction` to `OOType` in `OOSymbols` (e.g., for Java's sealed classes) [#419](https://github.com/MontiCore/monticore/pull/419)
+* TBD
+
+## Changes:
+* Parser:
+  * noKeyword handling without a semantic predicate/changed Name parsing [#370](https://github.com/MontiCore/monticore/pull/370)
+  * removed state information from ParserInfos, see LSP's TokenXPath for a replacement [#370](https://github.com/MontiCore/monticore/pull/370)
+* TBD
+
+## Removals:
+* TBD
+
+## Fixes:
+* TBD
+
+
 ## MontiCore 7.9.0
 release: 04. August 2026
 
