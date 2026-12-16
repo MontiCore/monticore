@@ -11,10 +11,10 @@ import de.monticore.symboltable.serialization.JsonDeSers;
 import de.monticore.symboltable.serialization.JsonPrinter;
 import de.monticore.symboltable.stereotypes.IStereotypeReference;
 import de.monticore.tracing.relation.GeneralizationRelation;
-import de.monticore.tracing.relation.GenericRelation;
 import de.monticore.tracing.relation.RefinementRelation;
 import de.monticore.tracing.relation.SatisfiesRelation;
 import de.monticore.tracing.relation.SymbolRelation;
+import de.monticore.tracing.relation.UnknownRelation;
 import de.monticore.tracing.relation.UsageRelation;
 import de.monticore.tracing.relation.VerifyRelation;
 import de.monticore.values.MCValue;
@@ -95,11 +95,13 @@ public class TraceDeSerTest {
     TestSymbol c = new TestSymbol("a", "C", "C.m:1:1");
 
     TraceRepository original = new TraceRepository();
-    original.getTrace(b).addRelation(new RefinementRelation(List.of(a)));
-    original.getTrace(c).addRelation(new SatisfiesRelation(List.of(a, b)));
-    original.getTrace(c).addRelation(new GeneralizationRelation(List.of(b)));
-    original.getTrace(a).addRelation(new UsageRelation(List.of(b, c)));
-    original.getTrace(a).addRelation(new VerifyRelation(List.of(b)));
+    original.getTrace(b).addRelation(new RefinementRelation(a));
+    original.getTrace(c).addRelation(new SatisfiesRelation(a));
+    original.getTrace(c).addRelation(new SatisfiesRelation(b));
+    original.getTrace(c).addRelation(new GeneralizationRelation(b));
+    original.getTrace(a).addRelation(new UsageRelation(b));
+    original.getTrace(a).addRelation(new UsageRelation(c));
+    original.getTrace(a).addRelation(new VerifyRelation(b));
 
     TraceDeSer deSer = deSer();
     TraceRepository loaded = deSer.deserialize(deSer.serialize(original));
@@ -108,7 +110,7 @@ public class TraceDeSerTest {
     SymbolTrace loadedB = loaded.findTrace("a.B").orElseThrow();
     assertEquals(Optional.of("B.m:2:3"), loadedB.getArtifactPath());
     assertEquals(new TraceSymbol(KIND, "B", "a.B", "a"), loadedB.getSymbol());
-    assertEquals(1, loaded.findTrace(c).orElseThrow()
+    assertEquals(2, loaded.findTrace(c).orElseThrow()
       .getRelations(SatisfiesRelation.KIND).size());
     assertTrue(loaded.findTrace(c).orElseThrow().getRelations().stream()
       .anyMatch(relation -> relation instanceof SatisfiesRelation));
@@ -136,7 +138,7 @@ public class TraceDeSerTest {
   public void testLoadedTracesSerializeWithoutSymbols2Json() {
     TestSymbol a = new TestSymbol("a", "A", "A.m:1:1");
     TraceRepository original = new TraceRepository();
-    original.getTrace(a).addRelation(new GenericRelation("foo.Bar", List.of(a)));
+    original.getTrace(a).addRelation(new UnknownRelation("foo.Bar", a));
 
     String json = deSer().serialize(original);
     TraceRepository loaded = new TraceDeSer().deserialize(json);
@@ -144,15 +146,15 @@ public class TraceDeSerTest {
     assertEquals(json, new TraceDeSer().serialize(loaded));
     SymbolRelation relation = loaded.findTrace(a).orElseThrow()
       .getRelations().iterator().next();
-    assertEquals(new GenericRelation("foo.Bar", List.of(a)), relation);
-    assertTrue(relation instanceof GenericRelation);
+    assertEquals(new UnknownRelation("foo.Bar", a), relation);
+    assertTrue(relation instanceof UnknownRelation);
   }
 
   @Test
   public void testRegisteredRelationKind() {
     TestSymbol a = new TestSymbol("a", "A", "A.m:1:1");
     TraceRepository original = new TraceRepository();
-    original.getTrace(a).addRelation(new CustomRelation(List.of(a)));
+    original.getTrace(a).addRelation(new CustomRelation(a));
 
     TraceDeSer deSer = deSer();
     deSer.registerRelationKind(CustomRelation.KIND, CustomRelation::new);
@@ -180,13 +182,13 @@ public class TraceDeSerTest {
   public void testSymbolOfOtherLanguageFails() {
     TraceRepository repository = new TraceRepository();
     repository.getTrace(new TraceSymbol(KIND, "A", "a.A", "a"))
-      .addRelation(new RefinementRelation(List.of(new OtherSymbol())));
+      .addRelation(new RefinementRelation(new OtherSymbol()));
 
     TraceRepository loaded = new TraceDeSer().deserialize(deSer().serialize(repository));
 
     assertErrorCodes("0xA7508");
     assertTrue(loaded.findTrace("a.A").orElseThrow().getRelations().isEmpty(),
-      "the relation without serializable targets is left out");
+      "the relation to a symbol without kind is left out");
   }
 
   @Test
@@ -204,12 +206,12 @@ public class TraceDeSerTest {
     TestSymbol sameAsA = new TestSymbol("a", "A", "X.m:1:1");
     SymbolTrace trace = new SymbolTrace(new TestSymbol("a", "B", "B.m:1:1"));
 
-    assertTrue(trace.addRelation(new RefinementRelation(List.of(a))));
-    assertFalse(trace.addRelation(new RefinementRelation(List.of(sameAsA))));
-    assertTrue(trace.addRelation(new SatisfiesRelation(List.of(a))));
+    assertTrue(trace.addRelation(new RefinementRelation(a)));
+    assertFalse(trace.addRelation(new RefinementRelation(sameAsA)));
+    assertTrue(trace.addRelation(new SatisfiesRelation(a)));
     assertEquals(2, trace.getRelations().size());
-    assertEquals(1, new UsageRelation(List.of(a, sameAsA)).getTargets().size());
-    assertThrows(IllegalArgumentException.class, () -> new UsageRelation(List.of()));
+    assertEquals(new UnknownRelation(RefinementRelation.KIND, a), new RefinementRelation(sameAsA));
+    assertThrows(IllegalArgumentException.class, () -> new UnknownRelation(" ", a));
   }
 
   @Test
@@ -217,7 +219,7 @@ public class TraceDeSerTest {
     String json = "{\"kind\":\"de.monticore.tracing.TraceRepository\",\"traces\":[{"
       + "\"kind\":\"de.monticore.tracing.SymbolTrace\","
       + "\"symbol\":{\"kind\":\"k\",\"fullName\":\"a.A\"},\"artifactPath\":\"A.m:1:1\","
-      + "\"elements\":\"oops\"}]}";
+      + "\"relations\":\"oops\"}]}";
 
     TraceRepository loaded = new TraceDeSer().deserialize(json);
 
@@ -253,14 +255,50 @@ public class TraceDeSerTest {
     assertEquals(Optional.empty(),
       deSer.deserialize(json).findTrace("a.A").orElseThrow().getArtifactPath());
 
-    trace.setArtifactPath(new SourcePosition(3, 5, "C:\\models\\A.m"));
-    assertEquals(Optional.of("C:\\models\\A.m:3:5"), trace.getArtifactPath());
-    assertEquals(trace.getArtifactPath(),
-      deSer.deserialize(deSer.serialize(repository))
+    TraceRepository withDrive = new TraceRepository();
+    SymbolTrace traceWithDrive = withDrive.addTraceIfAbsent(new SymbolTrace(
+      new TestSymbol("a", "A", null), new SourcePosition(3, 5, "C:\\models\\A.m"), ""));
+    assertEquals(Optional.of("C:\\models\\A.m:3:5"), traceWithDrive.getArtifactPath());
+    assertEquals(traceWithDrive.getArtifactPath(),
+      deSer.deserialize(deSer.serialize(withDrive))
         .findTrace("a.A").orElseThrow().getArtifactPath());
+  }
 
-    trace.setArtifactPath(SourcePosition.getDefaultSourcePosition());
-    assertEquals(Optional.empty(), trace.getArtifactPath());
+  @Test
+  public void testMergedTracesKeepTheFirstLocation() {
+    TraceDeSer deSer = deSer();
+    TestSymbol b = new TestSymbol("a", "B", "B.m:1:1");
+    TestSymbol c = new TestSymbol("a", "C", "C.m:1:1");
+    TraceRepository first = new TraceRepository();
+    first.getTrace(new TestSymbol("a", "A", "A.m:1:1")).addRelation(new UsageRelation(b));
+    TraceRepository second = new TraceRepository();
+    second.getTrace(new TestSymbol("a", "A", "X.m:9:9")).addRelation(new UsageRelation(c));
+
+    TraceRepository merged = new TraceRepository();
+    deSer.deserialize(deSer.serialize(first), merged);
+    deSer.deserialize(deSer.serialize(second), merged);
+
+    SymbolTrace trace = merged.findTrace("a.A").orElseThrow();
+    assertEquals(Optional.of("A.m:1:1"), trace.getArtifactPath());
+    assertEquals(List.of("a.B", "a.C"), trace.getRelations().stream()
+      .map(relation -> relation.getTarget().getFullName()).collect(Collectors.toList()));
+    assertTrue(Log.getFindings().isEmpty());
+  }
+
+  @Test
+  public void testRelationWithoutSymbolFails() {
+    String json = "{\"kind\":\"de.monticore.tracing.TraceRepository\",\"traces\":[{"
+      + "\"kind\":\"de.monticore.tracing.SymbolTrace\","
+      + "\"symbol\":{\"kind\":\"k\",\"fullName\":\"a.A\"},"
+      + "\"relations\":[{\"kind\":\"r\"},"
+      + "{\"kind\":\"r\",\"symbol\":{\"kind\":\"k\",\"fullName\":\"a.B\"}}]}]}";
+
+    TraceRepository loaded = new TraceDeSer().deserialize(json);
+
+    assertErrorCodes("0xA7502");
+    assertEquals(List.of("r a.B"), loaded.findTrace("a.A").orElseThrow().getRelations()
+      .stream().map(SymbolRelation::toString).collect(Collectors.toList()),
+      "only the relation without symbol is skipped");
   }
 
   @Test
@@ -274,7 +312,8 @@ public class TraceDeSerTest {
       new TestSymbol("a", "A", "A.m:1:1").withAstNode(node));
     repository.getTrace(new TestSymbol("a", "B", "B.m:1:1").withAstNode(new ASTCNodeMock()));
 
-    assertEquals(Optional.of("A door.\nIt opens.\nSecond comment"), trace.getDocumentation());
+    assertEquals(Optional.of("/**\n   * A door.\n   * It opens.\n   */\n// Second comment\n/* */"),
+      trace.getDocumentation());
 
     TraceDeSer deSer = deSer();
     TraceRepository loaded = deSer.deserialize(deSer.serialize(repository));
@@ -315,8 +354,8 @@ public class TraceDeSerTest {
 
     public static final String KIND = "test.CustomRelation";
 
-    public CustomRelation(List<ISymbol> targets) {
-      super(KIND, targets);
+    public CustomRelation(ISymbol target) {
+      super(KIND, target);
     }
   }
 

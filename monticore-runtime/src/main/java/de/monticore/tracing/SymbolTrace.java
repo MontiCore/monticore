@@ -2,7 +2,6 @@
 package de.monticore.tracing;
 
 import com.google.common.base.Preconditions;
-import de.monticore.ast.ASTNode;
 import de.monticore.ast.Comment;
 import de.monticore.symboltable.ISymbol;
 import de.monticore.tracing.relation.SymbolRelation;
@@ -15,35 +14,76 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * The trace of a single symbol: where the symbol is defined and how it
- * relates to other symbols.
+ * The trace of a single symbol:
+ * where the symbol is defined,
+ * its documentation,
+ * and how it relates to other symbols.
+ * <p>
+ * The location and the documentation are fixed when the trace is created.
+ * Relations are added while tracing.
+ * See {@code Tracing.md} for an overview.
  */
 public class SymbolTrace {
 
-  public static final String KIND = "de.monticore.tracing.SymbolTrace";
-
   protected final ISymbol symbol;
 
-  protected SourcePosition artifactPosition;
+  /**
+   * The position of the symbol's definition.
+   * The trace keeps it, instead of asking the symbol,
+   * because symbols read from trace files have no position,
+   * see {@link TraceSymbol}.
+   * A position without a file name stands for an unknown location.
+   */
+  protected final SourcePosition position;
 
-  protected String documentation;
+  /**
+   * The documentation, or null if there is none.
+   */
+  protected final String documentation;
 
   protected final Set<SymbolRelation> relations = new LinkedHashSet<>();
 
   /**
-   * The artifact path is set to the symbol's source position, see
-   * {@link #setArtifactPath(SourcePosition)}, and the documentation to the
-   * comments before the symbol's AST node, if any, see
-   * {@link #setDocumentation(ASTNode)}.
+   * Creates the trace of a symbol of a language,
+   * located at the symbol's source position.
+   * Its documentation is the text of the comments before the symbol's AST node,
+   * see {@link #documentationOf(ISymbol)}.
    *
    * @param symbol the traced symbol
    */
   public SymbolTrace(ISymbol symbol) {
+    this(symbol, Preconditions.checkNotNull(symbol).getSourcePosition(),
+      documentationOf(symbol));
+  }
+
+  /**
+   * @param symbol        the traced symbol
+   * @param position      the position of the symbol's definition;
+   *                      a position without a file name stands for an unknown location
+   * @param documentation the documentation of the symbol;
+   *                      blank documentation stands for none
+   */
+  public SymbolTrace(ISymbol symbol, SourcePosition position, String documentation) {
     this.symbol = Preconditions.checkNotNull(symbol);
-    setArtifactPath(symbol.getSourcePosition());
-    if (symbol.isPresentAstNode()) {
-      setDocumentation(symbol.getAstNode());
+    this.position = Preconditions.checkNotNull(position);
+    Preconditions.checkNotNull(documentation);
+    this.documentation = documentation.isBlank() ? null : documentation;
+  }
+
+  /**
+   * @return the documentation of the symbol:
+   * the text of the comments before its AST node, including their delimiters,
+   * e.g., {@code //}, separated by line breaks.
+   * It is empty if the symbol has no AST node or no comments before it.
+   */
+  public static String documentationOf(ISymbol symbol) {
+    Preconditions.checkNotNull(symbol);
+    if (!symbol.isPresentAstNode()) {
+      return "";
     }
+    return symbol.getAstNode().get_PreCommentList().stream()
+      .map(Comment::getText)
+      .collect(Collectors.joining("\n"));
   }
 
   public ISymbol getSymbol() {
@@ -51,61 +91,32 @@ public class SymbolTrace {
   }
 
   /**
-   * @return the location of the symbol's definition as
-   * {@code file:line:column}, if known
+   * @return the position of the symbol's definition;
+   * a position without a file name stands for an unknown location
+   */
+  public SourcePosition getPosition() {
+    return position;
+  }
+
+  /**
+   * @return the location of the symbol's definition as {@code file:line:column},
+   * if known
    */
   public Optional<String> getArtifactPath() {
-    return Optional.ofNullable(artifactPosition).map(position ->
-      position.getFileName().orElseThrow()
-        + ":" + position.getLine()
-        + ":" + position.getColumn());
+    return position.getFileName().map(file ->
+      file + ":" + position.getLine() + ":" + position.getColumn());
   }
 
   /**
-   * Sets the location of the symbol's definition. A position without a file
-   * name does not locate an artifact, so the artifact path becomes unknown.
-   *
-   * @param position the source position of the symbol's definition
-   */
-  public void setArtifactPath(SourcePosition position) {
-    Preconditions.checkNotNull(position);
-    this.artifactPosition = position.getFileName().isPresent() ? position : null;
-  }
-
-  /**
-   * @return the documentation of the symbol, i.e., the text of the comments
-   * before its definition, if any
+   * @return the documentation of the symbol, if any
    */
   public Optional<String> getDocumentation() {
     return Optional.ofNullable(documentation);
   }
 
   /**
-   * Sets the documentation of the symbol. Blank documentation is no
-   * documentation.
-   */
-  public void setDocumentation(String documentation) {
-    Preconditions.checkNotNull(documentation);
-    this.documentation = documentation.isBlank() ? null : documentation;
-  }
-
-  /**
-   * Sets the documentation of the symbol to the text of the comments before
-   * the AST node, without comment delimiters such as {@code /**},
-   * {@code *}, and {@code //}. Several comments are separated by line breaks.
-   *
-   * @param node the AST node defining the symbol
-   */
-  public void setDocumentation(ASTNode node) {
-    Preconditions.checkNotNull(node);
-    setDocumentation(node.get_PreCommentList().stream()
-      .map(Comment::getTextWithoutDelimiters)
-      .filter(text -> !text.isBlank())
-      .collect(Collectors.joining("\n")));
-  }
-
-  /**
-   * Adds the relation unless an equal relation is present already.
+   * Adds the relation unless an equal relation is present already,
+   * see {@link SymbolRelation#equals(Object)}.
    *
    * @return whether the relation was added
    */
@@ -114,14 +125,15 @@ public class SymbolTrace {
   }
 
   /**
-   * @return the relations in insertion order
+   * @return the relations in the order they were added
    */
   public Set<SymbolRelation> getRelations() {
     return Collections.unmodifiableSet(relations);
   }
 
   /**
-   * @return the relations of the given kind in insertion order
+   * @param kind identifies the type of relation, e.g., {@code RefinementRelation.KIND}
+   * @return the relations of the given kind in the order they were added
    */
   public Set<SymbolRelation> getRelations(String kind) {
     Preconditions.checkNotNull(kind);

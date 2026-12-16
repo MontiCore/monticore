@@ -3,17 +3,16 @@ package de.monticore.tracing.relation;
 
 import de.monticore.symboltable.ISymbol;
 
-import java.util.Collection;
-
 /**
- * The traced symbol uses the target symbols, e.g., a component uses the
- * component types it instantiates.
+ * The traced symbol uses the target symbol,
+ * e.g., a component type uses the type of each of its subcomponents,
+ * and a use case uses the use cases it includes.
  */
 public class UsageRelation extends SymbolRelation {
 
   public static final String KIND = "de.monticore.tracing.relation.UsageRelation";
 
-  public UsageRelation(Collection<? extends ISymbol> targets) {
-    super(KIND, targets);
+  public UsageRelation(ISymbol target) {
+    super(KIND, target);
   }
 }

@@ -9,11 +9,11 @@ import de.monticore.symboltable.serialization.JsonParser;
 import de.monticore.symboltable.serialization.JsonPrinter;
 import de.monticore.symboltable.serialization.json.JsonElement;
 import de.monticore.symboltable.serialization.json.JsonObject;
-import de.monticore.tracing.relation.GenericRelation;
+import de.monticore.tracing.relation.GeneralizationRelation;
 import de.monticore.tracing.relation.RefinementRelation;
 import de.monticore.tracing.relation.SatisfiesRelation;
-import de.monticore.tracing.relation.GeneralizationRelation;
 import de.monticore.tracing.relation.SymbolRelation;
+import de.monticore.tracing.relation.UnknownRelation;
 import de.monticore.tracing.relation.UsageRelation;
 import de.monticore.tracing.relation.VerifyRelation;
 import de.monticore.visitor.ITraverser;
@@ -21,7 +21,6 @@ import de.se_rwth.commons.SourcePosition;
 import de.se_rwth.commons.logging.Log;
 
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -34,28 +33,41 @@ import java.util.function.Function;
 /**
  * Serializes and deserializes a {@link TraceRepository} as JSON.
  * <p>
- * Symbols are stored by their kind, name, full name, and package. The kind
- * of a symbol is the kind its language serializes it with in symbol tables.
- * It is determined with the language's Symbols2Json, see
- * {@link #TraceDeSer(ITraverser, JsonPrinter)}. Thus, e.g., surrogates and
- * language-specific subclasses of a symbol class get the kind of that class.
+ * Symbols are stored by their kind, name, full name, and package name.
+ * The kind of a symbol is the kind its language serializes it with in symbol tables.
+ * It is determined with the language's Symbols2Json,
+ * see {@link #TraceDeSer(ITraverser, JsonPrinter)}.
+ * Thus, e.g., language-specific subclasses of a symbol class
+ * get the kind of that class.
  * <p>
- * Deserialization does not require the symbols' languages: traced symbols
- * are read as {@link TraceSymbol}s. Relations are read as instances of the
- * classes registered for their kind (see {@link #registerRelationKind}), or
- * as {@link GenericRelation}s.
+ * Deserialization does not require the symbols' languages:
+ * symbols are read as {@link TraceSymbol}s.
+ * Relations are read as instances of the classes registered for their kind,
+ * see {@link #registerRelationKind},
+ * or as {@link UnknownRelation}s.
  * <p>
- * Problems are reported via {@link Log#error(String)}; the affected parts are
- * skipped, see {@link #serialize} and {@link #deserialize(String)}.
+ * Problems are reported via {@link Log#error(String)},
+ * and the affected parts are skipped,
+ * see {@link #serialize} and {@link #deserialize(String)}.
+ * See {@code Tracing.md} for the file format.
  */
 public class TraceDeSer {
+
+  /**
+   * The kinds of the JSON objects a repository and a trace are stored as.
+   * As the kind of a serialized symbol,
+   * the kind of a JSON object says what it contains,
+   * so that, e.g., a symbol table is not read as a trace file.
+   * The repository and the traces themselves have no kind.
+   */
+  public static final String REPOSITORY_KIND = "de.monticore.tracing.TraceRepository";
+  public static final String TRACE_KIND = "de.monticore.tracing.SymbolTrace";
 
   public static final String TRACES = "traces";
   public static final String SYMBOL = "symbol";
   public static final String ARTIFACT_PATH = "artifactPath";
   public static final String DOCUMENTATION = "documentation";
-  public static final String ELEMENTS = "elements";
-  public static final String SYMBOLS = JsonDeSers.SYMBOLS;
+  public static final String RELATIONS = "relations";
 
   /**
    * The traverser of the Symbols2Json of the traced symbols' language, if
@@ -72,23 +84,24 @@ public class TraceDeSer {
   /**
    * Maps relation kinds to functions creating relations from their targets.
    */
-  protected final Map<String, Function<List<ISymbol>, ? extends SymbolRelation>>
+  protected final Map<String, Function<ISymbol, ? extends SymbolRelation>>
     relationFactories = new LinkedHashMap<>();
 
   /**
-   * Creates a DeSer that serializes traces of symbols of the language of the
-   * given Symbols2Json, e.g.,
-   * {@code new TraceDeSer(s2j.getTraverser(), s2j.getJsonPrinter())} for
-   * {@code s2j = new MontiArcSymbols2Json()}. The DeSer serializes a symbol
-   * with the Symbols2Json to determine its kind.
+   * Creates a DeSer that serializes traces of symbols
+   * of the language of the given Symbols2Json, e.g.,
+   * {@code new TraceDeSer(s2j.getTraverser(), s2j.getJsonPrinter())}
+   * for {@code s2j = new MontiArcSymbols2Json()}.
+   * The DeSer serializes a symbol with the Symbols2Json to determine its kind.
    */
   public TraceDeSer(ITraverser symbols2Json, JsonPrinter symbols2JsonPrinter) {
     this(Optional.of(symbols2Json), Optional.of(symbols2JsonPrinter));
   }
 
   /**
-   * Creates a DeSer that deserializes traces and serializes deserialized
-   * traces, i.e., traces of {@link TraceSymbol}s, only.
+   * Creates a DeSer that deserializes traces,
+   * and serializes deserialized traces only,
+   * i.e., traces of {@link TraceSymbol}s.
    */
   public TraceDeSer() {
     this(Optional.empty(), Optional.empty());
@@ -106,11 +119,12 @@ public class TraceDeSer {
   }
 
   /**
-   * Registers how to create relations of the given kind from their targets,
-   * so that they are deserialized to a dedicated class.
+   * Registers how to create relations of the given kind from their target,
+   * so that they are deserialized as instances of their class,
+   * e.g., {@code registerRelationKind(MyRelation.KIND, MyRelation::new)}.
    */
   public void registerRelationKind(
-    String kind, Function<List<ISymbol>, ? extends SymbolRelation> factory) {
+    String kind, Function<ISymbol, ? extends SymbolRelation> factory) {
     Preconditions.checkNotNull(kind);
     Preconditions.checkNotNull(factory);
     relationFactories.put(kind, factory);
@@ -128,9 +142,11 @@ public class TraceDeSer {
   }
 
   /**
-   * Loads the traces of all files into a single repository. If several files
-   * contain a trace of the same symbol, the traces are merged and the
-   * artifact path and documentation of the first one are kept.
+   * Loads the traces of all files into a single repository.
+   * If several files contain a trace of the same symbol,
+   * the traces are merged:
+   * the trace has the location and the documentation of the first one,
+   * and the relations of all.
    */
   public TraceRepository load(Collection<Path> paths) {
     Preconditions.checkNotNull(paths);
@@ -145,9 +161,10 @@ public class TraceDeSer {
   ////////////////////////////// SERIALIZATION //////////////////////////////
 
   /**
-   * Serializes the repository. Traces of symbols whose kind cannot be
-   * determined are left out, and so are relation targets whose kind cannot
-   * be determined; both are reported via {@link Log#error(String)}.
+   * Serializes the repository.
+   * Traces of symbols whose kind cannot be determined are left out,
+   * and so are relations to such symbols;
+   * both are reported via {@link Log#error(String)}.
    */
   public String serialize(TraceRepository repository) {
     Preconditions.checkNotNull(repository);
@@ -155,7 +172,7 @@ public class TraceDeSer {
     try {
       JsonPrinter printer = new JsonPrinter();
       printer.beginObject();
-      printer.member(JsonDeSers.KIND, TraceRepository.KIND);
+      printer.member(JsonDeSers.KIND, REPOSITORY_KIND);
       printer.beginArray(TRACES);
       for (SymbolTrace trace : repository.getAllTraces()) {
         serializeTrace(printer, trace);
@@ -174,13 +191,13 @@ public class TraceDeSer {
       return;
     }
     printer.beginObject();
-    printer.member(JsonDeSers.KIND, SymbolTrace.KIND);
+    printer.member(JsonDeSers.KIND, TRACE_KIND);
     printer.beginObject(SYMBOL);
     serializeSymbolMembers(printer, trace.getSymbol(), kind.get());
     printer.endObject();
     trace.getArtifactPath().ifPresent(path -> printer.member(ARTIFACT_PATH, path));
     trace.getDocumentation().ifPresent(text -> printer.member(DOCUMENTATION, text));
-    printer.beginArray(ELEMENTS);
+    printer.beginArray(RELATIONS);
     for (SymbolRelation relation : trace.getRelations()) {
       serializeRelation(printer, relation);
     }
@@ -189,22 +206,15 @@ public class TraceDeSer {
   }
 
   protected void serializeRelation(JsonPrinter printer, SymbolRelation relation) {
-    Map<ISymbol, String> targets = new LinkedHashMap<>();
-    for (ISymbol target : relation.getTargets()) {
-      kindOf(target).ifPresent(kind -> targets.put(target, kind));
-    }
-    if (targets.isEmpty()) {
+    Optional<String> targetKind = kindOf(relation.getTarget());
+    if (targetKind.isEmpty()) {
       return;
     }
     printer.beginObject();
     printer.member(JsonDeSers.KIND, relation.getKind());
-    printer.beginArray(SYMBOLS);
-    targets.forEach((target, kind) -> {
-      printer.beginObject();
-      serializeSymbolMembers(printer, target, kind);
-      printer.endObject();
-    });
-    printer.endArray();
+    printer.beginObject(SYMBOL);
+    serializeSymbolMembers(printer, relation.getTarget(), targetKind.get());
+    printer.endObject();
     printer.endObject();
   }
 
@@ -216,12 +226,13 @@ public class TraceDeSer {
   }
 
   /**
-   * Determines the kind of the symbol. The kind of a {@link TraceSymbol} is
-   * known. Other symbols are serialized with the Symbols2Json of their
-   * language, which prints the kind its symbol DeSer serializes them with.
+   * Determines the kind of the symbol.
+   * The kind of a {@link TraceSymbol} is known.
+   * Other symbols are serialized with the Symbols2Json of their language,
+   * which prints the kind its symbol DeSer serializes them with.
    *
-   * @return the kind, or empty if it cannot be determined (reported via
-   * {@link Log#error(String)}, once per symbol and serialization)
+   * @return the kind, or empty if it cannot be determined;
+   * this is reported via {@link Log#error(String)}, once per symbol and serialization
    */
   protected Optional<String> kindOf(ISymbol symbol) {
     if (symbol instanceof TraceSymbol traceSymbol) {
@@ -257,9 +268,10 @@ public class TraceDeSer {
   ///////////////////////////// DESERIALIZATION /////////////////////////////
 
   /**
-   * Deserializes a repository. Malformed parts are reported via
-   * {@link Log#error(String)} and skipped: a malformed trace, relation, or
-   * relation target is left out, and a malformed artifact path is not set.
+   * Deserializes a repository.
+   * Malformed parts are reported via {@link Log#error(String)} and skipped:
+   * a malformed trace or relation is left out,
+   * and a malformed artifact path stands for an unknown location.
    */
   public TraceRepository deserialize(String json) {
     Preconditions.checkNotNull(json);
@@ -270,7 +282,7 @@ public class TraceDeSer {
 
   protected void deserialize(String json, TraceRepository repository) {
     JsonObject object = JsonParser.parseJsonObject(json);
-    if (object == null || !hasKind(object, TraceRepository.KIND)) {
+    if (object == null || !hasKind(object, REPOSITORY_KIND)) {
       return;
     }
     for (JsonElement trace : object.getArrayMemberOpt(TRACES).orElse(List.of())) {
@@ -280,25 +292,20 @@ public class TraceDeSer {
   }
 
   protected void deserializeTrace(JsonObject json, TraceRepository repository) {
-    if (!hasKind(json, SymbolTrace.KIND)) {
+    if (!hasKind(json, TRACE_KIND)) {
       return;
     }
-    Optional<TraceSymbol> symbol = Optional.ofNullable(json.getObjectMember(SYMBOL))
-      .flatMap(this::deserializeSymbol);
+    Optional<TraceSymbol> symbol = deserializeSymbolMember(json);
     if (symbol.isEmpty()) {
       return;
     }
-    SymbolTrace trace = repository.getTrace(symbol.get());
-    if (trace.getArtifactPath().isEmpty()) {
-      json.getStringMemberOpt(ARTIFACT_PATH)
-        .filter(path -> !path.isBlank())
-        .flatMap(this::deserializeArtifactPath)
-        .ifPresent(trace::setArtifactPath);
-    }
-    if (trace.getDocumentation().isEmpty()) {
-      json.getStringMemberOpt(DOCUMENTATION).ifPresent(trace::setDocumentation);
-    }
-    for (JsonElement relation : json.getArrayMemberOpt(ELEMENTS).orElse(List.of())) {
+    SourcePosition position = json.getStringMemberOpt(ARTIFACT_PATH)
+      .filter(path -> !path.isBlank())
+      .flatMap(this::deserializeArtifactPath)
+      .orElseGet(SourcePosition::getDefaultSourcePosition);
+    SymbolTrace trace = repository.addTraceIfAbsent(new SymbolTrace(symbol.get(), position,
+      json.getStringMemberOpt(DOCUMENTATION).orElse("")));
+    for (JsonElement relation : json.getArrayMemberOpt(RELATIONS).orElse(List.of())) {
       Optional.ofNullable(relation.getAsJsonObject())
         .flatMap(this::deserializeRelation)
         .ifPresent(trace::addRelation);
@@ -306,8 +313,8 @@ public class TraceDeSer {
   }
 
   /**
-   * @param path {@code file:line:column}; the file may contain colons, e.g.,
-   *             a drive letter
+   * @param path {@code file:line:column};
+   *             the file may contain colons, e.g., a drive letter
    * @return the source position, or empty if the path is malformed
    */
   protected Optional<SourcePosition> deserializeArtifactPath(String path) {
@@ -333,21 +340,28 @@ public class TraceDeSer {
     if (kind.isEmpty()) {
       return Optional.empty();
     }
-    List<ISymbol> targets = new ArrayList<>();
-    for (JsonElement target : json.getArrayMemberOpt(SYMBOLS).orElse(List.of())) {
-      Optional.ofNullable(target.getAsJsonObject())
-        .flatMap(this::deserializeSymbol)
-        .ifPresent(targets::add);
-    }
-    if (targets.isEmpty()) {
-      Log.error("0xA7502 Relation of kind '" + kind.get() + "' has no targets.");
+    Optional<TraceSymbol> target = deserializeSymbolMember(json);
+    if (target.isEmpty()) {
       return Optional.empty();
     }
-    Function<List<ISymbol>, ? extends SymbolRelation> factory =
-      relationFactories.get(kind.get());
+    Function<ISymbol, ? extends SymbolRelation> factory = relationFactories.get(kind.get());
     return Optional.of(factory != null
-      ? factory.apply(targets)
-      : new GenericRelation(kind.get(), targets));
+      ? factory.apply(target.get())
+      : new UnknownRelation(kind.get(), target.get()));
+  }
+
+  /**
+   * @return the symbol stored in the member {@link #SYMBOL} of the JSON object;
+   * empty if it is missing or malformed, which is reported via {@link Log#error(String)}
+   */
+  protected Optional<TraceSymbol> deserializeSymbolMember(JsonObject json) {
+    if (!json.hasObjectMember(SYMBOL)) {
+      Log.error("0xA7502 JSON object of kind '"
+        + json.getStringMemberOpt(JsonDeSers.KIND).orElse("")
+        + "' has no symbol.");
+      return Optional.empty();
+    }
+    return deserializeSymbol(json.getObjectMember(SYMBOL));
   }
 
   protected Optional<TraceSymbol> deserializeSymbol(JsonObject json) {
@@ -363,8 +377,8 @@ public class TraceDeSer {
   }
 
   /**
-   * @return whether the JSON object has the expected kind; if not, an error
-   * is reported
+   * @return whether the JSON object has the expected kind;
+   * if not, an error is reported
    */
   protected boolean hasKind(JsonObject json, String expected) {
     Optional<String> kind = requiredString(json, JsonDeSers.KIND);
@@ -377,8 +391,8 @@ public class TraceDeSer {
   }
 
   /**
-   * @return the string member, unless it is missing or blank; both are
-   * reported via {@link Log#error(String)}
+   * @return the string member, unless it is missing or blank;
+   * both are reported via {@link Log#error(String)}
    */
   protected Optional<String> requiredString(JsonObject json, String member) {
     Optional<String> value = Optional.ofNullable(json.getStringMember(member));

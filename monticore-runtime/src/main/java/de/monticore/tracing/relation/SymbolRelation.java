@@ -4,85 +4,77 @@ package de.monticore.tracing.relation;
 import com.google.common.base.Preconditions;
 import de.monticore.symboltable.ISymbol;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
+import java.util.Objects;
 
 /**
- * Relates the traced symbol to other symbols, its targets. The kind
- * identifies the relation in trace files, e.g.,
- * {@link RefinementRelation#KIND}.
+ * Relates the traced symbol to another symbol, the target.
+ * A symbol related to several symbols has one relation per target.
  * <p>
- * Relations are immutable. Two relations are equal if they are of the same
- * kind and have targets with the same full names. Symbols are compared by
- * full name, as, e.g., a symbol and its surrogate are different objects.
- * Relations of kinds without a dedicated subclass, e.g., relations of an
- * unknown kind read from a trace file, are {@link GenericRelation}s.
+ * Each type of relation, e.g., refinement, has a subclass,
+ * and a string identifying it, its kind, e.g., {@link RefinementRelation#KIND}.
+ * Relations are immutable.
  */
 public abstract class SymbolRelation {
 
+  /**
+   * Identifies the type of the relation.
+   * Trace files store the kind,
+   * so that a relation is read as an instance of the class it was written from,
+   * see {@link de.monticore.tracing.TraceDeSer#registerRelationKind}.
+   * Hence, the kind must be unique:
+   * by convention, it is the full name of the relation's class.
+   */
   protected final String kind;
 
-  protected final List<ISymbol> targets;
+  protected final ISymbol target;
 
   /**
-   * @param kind    the kind of the relation
-   * @param targets the related symbols, not empty; symbols with the full name
-   *                of a previous target are ignored
+   * @param kind   identifies the type of the relation, see {@link #getKind()}
+   * @param target the related symbol
    */
-  public SymbolRelation(String kind, Collection<? extends ISymbol> targets) {
+  public SymbolRelation(String kind, ISymbol target) {
     Preconditions.checkNotNull(kind);
     Preconditions.checkArgument(!kind.isBlank(), "Relation kind must not be blank.");
-    Preconditions.checkNotNull(targets);
-    Preconditions.checkArgument(!targets.isEmpty(),
-      "A relation must have at least one target.");
-    Set<String> fullNames = new LinkedHashSet<>();
-    List<ISymbol> distinct = new ArrayList<>();
-    for (ISymbol target : targets) {
-      Preconditions.checkNotNull(target);
-      if (fullNames.add(target.getFullName())) {
-        distinct.add(target);
-      }
-    }
     this.kind = kind;
-    this.targets = Collections.unmodifiableList(distinct);
+    this.target = Preconditions.checkNotNull(target);
   }
 
+  /**
+   * @return the string identifying the type of the relation,
+   * e.g., {@link RefinementRelation#KIND}
+   */
   public String getKind() {
     return kind;
   }
 
   /**
-   * @return the related symbols in insertion order, never empty
+   * @return the related symbol
    */
-  public List<ISymbol> getTargets() {
-    return targets;
+  public ISymbol getTarget() {
+    return target;
   }
 
-  protected Set<String> getTargetFullNames() {
-    return targets.stream()
-      .map(ISymbol::getFullName)
-      .collect(Collectors.toCollection(LinkedHashSet::new));
-  }
-
+  /**
+   * Two relations are equal if they have the same kind
+   * and their targets have the same full name.
+   * Targets are compared by full name, not as objects,
+   * so that a relation read from a trace file
+   * equals the relation it was written from.
+   */
   @Override
   public boolean equals(Object other) {
     return other instanceof SymbolRelation relation
       && kind.equals(relation.kind)
-      && getTargetFullNames().equals(relation.getTargetFullNames());
+      && target.getFullName().equals(relation.target.getFullName());
   }
 
   @Override
   public int hashCode() {
-    return 31 * kind.hashCode() + getTargetFullNames().hashCode();
+    return Objects.hash(kind, target.getFullName());
   }
 
   @Override
   public String toString() {
-    return kind + getTargetFullNames();
+    return kind + " " + target.getFullName();
   }
 }
