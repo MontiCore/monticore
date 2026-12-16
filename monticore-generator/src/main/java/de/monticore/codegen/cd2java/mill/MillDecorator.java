@@ -656,8 +656,9 @@ public class MillDecorator extends AbstractCreator<List<ASTCDPackage>, ASTCDClas
             "Handlers may be added to modify the default traversal strategy.",
             "Each traverser retains their traversed elements to avoid duplicate traversal, ",
             "possibly requiring {@link de.monticore.visitor.ITraverser#clearTraversedElements()} to be called in case of re-use",
-            "Inheritance Traverser should be preferred over default ones, as they further enable language composition.")
-            .block("return", "a new instance of this language's inheritance traverser")
+            "Inheritance Traverser should be preferred over default ones, as they further enable language composition.",
+            "Single-step traversers are a special case of traversers, which only traverse a single step, i.e. they do not traverse the children of the visited element.")
+            .block("return", "a new instance of this language's single-step traverser")
             .asHP());
     attributeMethods.add(staticMethod);
 
