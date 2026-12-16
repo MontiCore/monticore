@@ -1,11 +1,14 @@
 // (c) https://github.com/MontiCore/monticore
 package de.monticore.tests.expressionsandstatements;
 
+import com.google.common.base.Preconditions;
 import de.monticore.rte.tuples.Tuple2;
 import org.junit.jupiter.params.provider.Arguments;
 
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
@@ -169,6 +172,81 @@ public class ExpressionsTestModels {
         Arguments.of("Optional.of(2) ?!~ 3", true),
         Arguments.of("Optional.of(2) ?!~ \"2\"", true),
         Arguments.of("((Optional<int>)Optional.empty()) ?!~ 2", false)
+    );
+  }
+
+  static public Stream<Arguments> getOptionalOperatorExtendedCases() {
+    return Stream.of(
+        getOptionalComparisonCases(),
+        getOptionalSimilarPromotionCases(),
+        getOptionalOperatorCompositionCases(),
+        getOptionalOperatorSideEffectCases(),
+        getOptionalOperatorTupleCases()
+    ).flatMap(s -> s);
+  }
+
+  /**
+   * Derived from {@link #getComparisonCases()}:
+   * {@code Optional.of(a) ?OP b} equals {@code a OP b},
+   * and an empty Optional always results in false.
+   */
+  static protected Stream<Arguments> getOptionalComparisonCases() {
+    Pattern comparison = Pattern.compile("(.+) (<=|>=|==|!=|<|>) (.+)");
+    Stream<Arguments> present = getComparisonCases().map(args -> {
+      Matcher m = comparison.matcher((String) args.get()[0]);
+      Preconditions.checkState(m.matches());
+      return Arguments.of(
+          "Optional.of(" + m.group(1) + ") ?" + m.group(2) + " " + m.group(3),
+          args.get()[1]
+      );
+    });
+    Stream<Arguments> empty = Stream.of("<", "<=", ">", ">=", "==", "!=")
+        .map(op -> Arguments.of("((Optional<int>) ~~~) ?" + op + " 1", false));
+    return Stream.concat(present, empty);
+  }
+
+  static protected Stream<Arguments> getOptionalSimilarPromotionCases() {
+    return Stream.of(
+        // unlike ?==, ?~~ and ?!~ require the same actual type
+        Arguments.of("Optional.of(2) ?~~ 2L", false),
+        Arguments.of("Optional.of(2) ?!~ 2L", true)
+    );
+  }
+
+  static protected Stream<Arguments> getOptionalOperatorCompositionCases() {
+    return Stream.of(
+        Arguments.of("(Optional.of(2) ?< 3) && (Optional.of(2) ?> 1)", true),
+        Arguments.of("(Optional.of(2) ?== 2) ? 1 : 0", 1),
+        Arguments.of("!(Optional.of(2) ?~~ 3)", true),
+        // nested optional operators
+        Arguments.of("Optional.of(true) ?== (Optional.of(2) ?< 3)", true),
+        Arguments.of("Optional.of(2) ?< ((Optional.of(3) ?> 1) ? 5 : 0)", true)
+    );
+  }
+
+  static protected Stream<Arguments> getOptionalOperatorSideEffectCases() {
+    return Stream.of(
+        // the left operand is evaluated exactly once and before the right one
+        Arguments.of("int c = 0; Optional.of(c++) ?< c", true),
+        Arguments.of("int c = 0; Optional.of(c++) ?== c", false),
+        Arguments.of("int c = 0; Optional.of(c++) ?~~ c", false),
+        Arguments.of("int c = 0; boolean b = Optional.of(c++) ?~~ 0; c", 1),
+        // the right operand is only evaluated if required
+        Arguments.of("int c = 0; boolean b = Optional.of(2) ?< c++; c", 1),
+        Arguments.of("int c = 0; boolean b = ((Optional<int>) ~~~) ?< c++; c", 0),
+        // the right operand need not be effectively final (no lambda)
+        Arguments.of("int x = 1; x = 3; Optional.of(2) ?< x", true)
+    );
+  }
+
+  /**
+   * Tuples are compared with equals instead of ==.
+   */
+  static protected Stream<Arguments> getOptionalOperatorTupleCases() {
+    return Stream.of(
+        Arguments.of("Optional.of((1, 2)) ?== (1, 2)", true),
+        Arguments.of("Optional.of((1, 2)) ?== (1, 2.0)", true),
+        Arguments.of("Optional.of((1, 2)) ?!= (1, 3)", true)
     );
   }
 

@@ -32,6 +32,8 @@ public class JavaGenTest extends AbstractJavaGenTest {
   public void testJavaGenExprVals(String modelStr, Object expectedValue) {
     // needs better checkValue, as this is not easily tested with Strings
     assumeFalse(expectedValue instanceof Set<?>);
+    // ?: is not supported yet, as it may result in a union
+    assumeFalse(modelStr.contains("?:"));
 
     checkValue(modelStr, expectedValue);
   }
@@ -39,6 +41,12 @@ public class JavaGenTest extends AbstractJavaGenTest {
   @ParameterizedTest(name = "[{index}] {0}")
   @MethodSource("de.monticore.tests.expressionsandstatements.ExpressionsTestModels#getOptionalSimilarOperatorCases")
   public void testJavaGenOptionalSimilarExprVals(String modelStr, Object expectedValue) {
+    checkValue(modelStr, expectedValue);
+  }
+
+  @ParameterizedTest(name = "[{index}] {0}")
+  @MethodSource("de.monticore.tests.expressionsandstatements.ExpressionsTestModels#getOptionalOperatorExtendedCases")
+  public void testJavaGenOptionalOperatorExtendedVals(String modelStr, Object expectedValue) {
     checkValue(modelStr, expectedValue);
   }
 
