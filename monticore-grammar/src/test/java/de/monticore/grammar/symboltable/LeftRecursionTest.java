@@ -26,13 +26,14 @@ public class LeftRecursionTest {
 
   @Test
   public void testMarkerInterfacesAreNotLeftRecursive() {
-    Path grammarDir = Paths.get("src/test/grammars");
-    assertTrue(new File(grammarDir.toFile(), "de/monticore/LeftRecursiveMarkerInterface.mc4").exists(),
+    // "../monticore-grammar" due to emf-tests
+    Path testGrammars = Paths.get("../monticore-grammar/src/test/grammars");
+    assertTrue(new File(testGrammars.toFile(), "de/monticore/LeftRecursiveMarkerInterface.mc4").exists(),
                "Failed to find grammar file " +
-                       new File(grammarDir.toFile(),
+                       new File(testGrammars.toFile(),
                                 "de/monticore/LeftRecursiveMarkerInterface.mc4").getAbsolutePath());
     final Grammar_WithConceptsGlobalScope globalScope = GrammarGlobalScopeTestFactory.create();
-    globalScope.getSymbolPath().addEntry(grammarDir);
+    globalScope.getSymbolPath().addEntry(testGrammars);
     final Optional<MCGrammarSymbol> grammar = globalScope
         .resolveMCGrammar("de.monticore.LeftRecursiveMarkerInterface");
     assertTrue(grammar.isPresent(), "Failed to resolve test grammar");
