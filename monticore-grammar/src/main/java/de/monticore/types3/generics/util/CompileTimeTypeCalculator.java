@@ -1215,7 +1215,7 @@ public class CompileTimeTypeCalculator {
         + printFunctionForLog(infResult.getResolvedFunction())
         + (funcInfo.hasReturnTargetType()
         ? " with the target type "
-          + funcInfo.getReturnTargetType().printFullName()
+        + funcInfo.getReturnTargetType().printFullName()
         : "") + ".";
     if (invocationType.isEmpty()) {
       Log.error("0xFD447 cannot resolve function invocation type"
