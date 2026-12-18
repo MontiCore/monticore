@@ -33,7 +33,6 @@ import static de.monticore.symbols.oosymbols.types3.OOSymbolsSymTypeRelations.is
 import static de.monticore.symbols.oosymbols.types3.OOSymbolsSymTypeRelations.isMethod;
 import static de.monticore.types.check.SymTypeExpressionFactory.createDeclaredType;
 import static de.monticore.types3.SymTypeRelations.normalize;
-import static de.monticore.types3.TypeCheck3.typeOf;
 
 public class CommonExpressionsJavaGenVisitor
     extends CommonExpressionsInheritanceHandler {
@@ -383,24 +382,10 @@ public class CommonExpressionsJavaGenVisitor
         getPrinter().print(".apply");
       }
 
-      // arguments
-      List<SymTypeExpression> argTypes = node.getArguments().streamExpressions()
-          .map(TypeCheck3::typeOf)
-          .map(SymTypeRelations::normalize)
-          .toList();
-      state.startParentheses();
-      for (int i = 0; i < node.getArguments().sizeExpressions(); i++) {
-        ASTExpression argExpr = node.getArguments().getExpression(i);
-        if (i > 0) {
-          getPrinter().print(", ");
-        }
-        printConverted(getPrinter(),
-            funcType.getArgumentType(i),
-            argTypes.get(i),
-            p -> argExpr.accept(getTraverser())
-        );
-      }
-      state.endParentheses();
+      List<SymTypeExpression> paramTypes = funcType
+          .getWithFixedArity(node.getArguments().sizeExpressions())
+          .getArgumentTypeList();
+      printArguments(node.getArguments().getExpressionList(), paramTypes);
     }
     else {
       Log.error("0xFD226 internal error: "
@@ -410,6 +395,29 @@ public class CommonExpressionsJavaGenVisitor
           node.get_SourcePositionEnd()
       );
     }
+  }
+
+  protected void printArguments(
+      List<ASTExpression> arguments,
+      List<SymTypeExpression> parameters
+  ) {
+    List<SymTypeExpression> argTypes = arguments.stream()
+        .map(TypeCheck3::typeOf)
+        .map(SymTypeRelations::normalize)
+        .toList();
+    state.startParentheses();
+    for (int i = 0; i < arguments.size(); i++) {
+      ASTExpression argExpr = arguments.get(i);
+      if (i > 0) {
+        getPrinter().print(", ");
+      }
+      printConverted(getPrinter(),
+          parameters.get(i),
+          argTypes.get(i),
+          p -> argExpr.accept(getTraverser())
+      );
+    }
+    state.endParentheses();
   }
 
   protected void printTypeArguments(List<? extends SymTypeExpression> typeArgs) {
