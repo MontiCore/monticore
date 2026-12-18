@@ -33,6 +33,7 @@ import static de.monticore.symbols.oosymbols.types3.OOSymbolsSymTypeRelations.is
 import static de.monticore.symbols.oosymbols.types3.OOSymbolsSymTypeRelations.isMethod;
 import static de.monticore.types.check.SymTypeExpressionFactory.createDeclaredType;
 import static de.monticore.types3.SymTypeRelations.normalize;
+import static de.monticore.types3.TypeCheck3.typeOf;
 
 public class CommonExpressionsJavaGenVisitor
     extends CommonExpressionsInheritanceHandler {
