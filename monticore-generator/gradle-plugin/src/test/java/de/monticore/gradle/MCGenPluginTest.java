@@ -1,6 +1,7 @@
 /* (c) https://github.com/MontiCore/monticore */
 package de.monticore.gradle;
 
+import de.monticore.gradle.common.IncGenData;
 import de.monticore.symboltable.serialization.JsonParser;
 import de.monticore.symboltable.serialization.json.JsonObject;
 import org.apache.commons.io.FileUtils;
@@ -22,6 +23,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.stream.Stream;
 
 import static org.gradle.testkit.runner.TaskOutcome.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -168,6 +170,45 @@ public class MCGenPluginTest {
     assertFalse(taskStats.getBooleanMember("Cached"));
     assertFalse(taskStats.getBooleanMember("hasError"));
     assertEquals("de.monticore.gradle.gen.MCGenTask_Decorated", taskStats.getStringMember("Type"));
+
+    // Test incGenFile report (that it actually reports all created files)
+
+    File incGenGradleMyTest = new File(testProjectDir,
+                                       "build/mc_reports/task_generateMCGrammars/src/main/grammars/MyTestGrammar__mc4/mytestgrammar/IncGenGradleCheck.txt");
+    assertTrue(incGenGradleMyTest.exists(), "IncGenGradleCheck.txt of MyTestGrammar does not exists.");
+
+    // expose getters (requires var)
+    var incGenData = new IncGenData(incGenGradleMyTest, testProjectDir) {
+      public Set<File> __testGetGenFiles() {
+        return this.generatedFiles;
+      }
+
+      public boolean __testReportExists() {
+        return this.reportExists;
+      }
+
+    };
+    assertTrue(incGenData.__testReportExists(), "IncGenData file missing");
+
+    try (Stream<Path> realFiles = Files.walk(
+            new File(testProjectDir, "build/generated-sources/monticore/sourcecode/").toPath())) {
+      // Fetch real files, actually existing on the disk
+      List<File> real = realFiles.filter(Files::isRegularFile)
+              .map(Path::toAbsolutePath)
+              .map(Path::toFile)
+              .filter(f -> f.getName().endsWith("MyTestGrammarTR.mc4") || f.toString()
+                      .contains("\\sourcecode\\mytestgrammar\\"))
+              .sorted()
+              .toList();
+      // and fetch the reported files
+      List<File> reported = incGenData.__testGetGenFiles().stream()
+              .filter(p -> !p.toString().contains("build\\mc_reports\\")) // remove reported report (since it apprently is reported?)
+              .sorted().toList();
+
+      assertIterableEquals(real, reported,
+                           "The reportedly created files (actual) did not" +
+                                   " match the files present on disk (expected)");
+    }
 
     // Test build-cache, by first deleting the build dir
     de.se_rwth.commons.Files.deleteFiles(new File(testProjectDir, "build"));

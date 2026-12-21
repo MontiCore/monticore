@@ -3,6 +3,7 @@
 package de.monticore.codegen.parser.antlr;
 
 import de.monticore.ast.ASTNode;
+import de.monticore.generating.templateengine.reporting.Reporting;
 import de.monticore.grammar.grammar._ast.ASTProd;
 import de.monticore.grammar.grammar._symboltable.MCGrammarSymbol;
 import de.monticore.grammar.grammar._symboltable.ProdSymbol;
@@ -15,6 +16,9 @@ import org.antlr.v4.tool.*;
 import org.stringtemplate.v4.ST;
 import org.stringtemplate.v4.misc.MultiMap;
 
+import java.io.File;
+import java.io.IOException;
+import java.io.Writer;
 import java.util.*;
 
 /**
@@ -204,5 +208,14 @@ public class AntlrTool extends Tool {
     this.prodInfo = null;
     this.rhsNodeToParserStates = null;
     this.nameRulesParserStates = null;
+  }
+
+  @Override
+  public Writer getOutputFileWriter(Grammar g, String fileName) throws IOException {
+    // Also report file creation from the antlr tool via our reporting infrastructure
+    File outputDir = getOutputDirectory(g.fileName);
+    File outputFile = new File(outputDir, fileName);
+    Reporting.reportFileCreation(outputFile.toPath().toString());
+    return super.getOutputFileWriter(g, fileName);
   }
 }
