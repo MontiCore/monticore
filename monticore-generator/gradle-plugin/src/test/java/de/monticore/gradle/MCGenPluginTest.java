@@ -192,17 +192,20 @@ public class MCGenPluginTest {
 
     try (Stream<Path> realFiles = Files.walk(
             new File(testProjectDir, "build/generated-sources/monticore/sourcecode/").toPath())) {
+      String filePath_sourcecode_mytestgrammar = String.join(File.separator, "", "sourcecode", "mytestgrammar", "");
+      String filePath_build_mc_reports = String.join(File.separator, "", "build", "mc_reports", "");
       // Fetch real files, actually existing on the disk
       List<File> real = realFiles.filter(Files::isRegularFile)
               .map(Path::toAbsolutePath)
               .map(Path::toFile)
               .filter(f -> f.getName().endsWith("MyTestGrammarTR.mc4") || f.toString()
-                      .contains("\\sourcecode\\mytestgrammar\\"))
+                      .contains(filePath_sourcecode_mytestgrammar))
               .sorted()
               .toList();
       // and fetch the reported files
       List<File> reported = incGenData.__testGetGenFiles().stream()
-              .filter(p -> !p.toString().contains("build\\mc_reports\\")) // remove reported report (since it apprently is reported?)
+              .filter(p -> !p.toString()
+                      .contains(filePath_build_mc_reports)) // remove reported report (since it apprently is reported?)
               .sorted().toList();
 
       assertIterableEquals(real, reported,
