@@ -15,8 +15,7 @@ ${tc.signature("simpleName", "symbolFullName")}
   //try to find adapted one
   final List<${symbolFullName}> adaptedSymbols = resolveAdapted${simpleName}LocallyMany(foundSymbols, name, modifier, predicate);
 
-  // filter out symbols that are not included within the access modifier or do not satisfy the predicate,
-  // without streams, as resolving calls this for each scope
+  // filter out symbols that are not included within the access modifier or do not satisfy the predicate
   final LinkedHashSet<${symbolFullName}> filteredSymbols = new LinkedHashSet<>();
   for (${symbolFullName} symbol : filterSymbolsByAccessModifier(modifier, resolvedSymbols)) {
     if (predicate.test(symbol)) {
