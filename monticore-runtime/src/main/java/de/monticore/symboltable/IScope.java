@@ -12,7 +12,6 @@ import de.monticore.visitor.ITraverser;
 import de.se_rwth.commons.Splitters;
 
 import java.util.*;
-import java.util.stream.Collectors;
 
 import static com.google.common.collect.FluentIterable.from;
 
@@ -134,7 +133,17 @@ public interface IScope {
   }
 
   default <T extends ISymbol> List<T> filterSymbolsByAccessModifier(AccessModifier modifier, Collection<T> resolvedUnfiltered) {
-    return resolvedUnfiltered.stream().filter(new IncludesAccessModifierSymbolPredicate(modifier)).distinct().collect(Collectors.toList());
+    if (resolvedUnfiltered.isEmpty()) {
+      return new ArrayList<>();
+    }
+    IncludesAccessModifierSymbolPredicate accessible = new IncludesAccessModifierSymbolPredicate(modifier);
+    Set<T> filtered = new LinkedHashSet<>();
+    for (T symbol : resolvedUnfiltered) {
+      if (accessible.test(symbol)) {
+        filtered.add(symbol);
+      }
+    }
+    return new ArrayList<>(filtered);
   }
 
   default LinkedListMultimap<String, SymbolWithScopeOfUnknownKind> getUnknownSymbols() {

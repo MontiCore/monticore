@@ -12,13 +12,21 @@ ${tc.signature("simpleName", "symbolFullName")}
   // add all symbols of sub kinds of the current kind
   resolvedSymbols.addAll(resolve${simpleName}SubKinds(foundSymbols, name, modifier, predicate));
 
-  // filter out symbols that are not included within the access modifier
-  List<${symbolFullName}> filteredSymbols = filterSymbolsByAccessModifier(modifier, resolvedSymbols);
-  filteredSymbols = filteredSymbols.stream().filter(predicate).collect(java.util.stream.Collectors.toList());
-
   //try to find adapted one
-  filteredSymbols.addAll(resolveAdapted${simpleName}LocallyMany(foundSymbols, name, modifier, predicate));
-  filteredSymbols = filterSymbolsByAccessModifier(modifier, filteredSymbols);
-  filteredSymbols = new de.monticore.symboltable.SetAsListAdapter<>(filteredSymbols.stream().filter(predicate).collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new)));
+  final List<${symbolFullName}> adaptedSymbols = resolveAdapted${simpleName}LocallyMany(foundSymbols, name, modifier, predicate);
 
-  return filteredSymbols;
+  // filter out symbols that are not included within the access modifier or do not satisfy the predicate,
+  // without streams, as resolving calls this for each scope
+  final LinkedHashSet<${symbolFullName}> filteredSymbols = new LinkedHashSet<>();
+  for (${symbolFullName} symbol : filterSymbolsByAccessModifier(modifier, resolvedSymbols)) {
+    if (predicate.test(symbol)) {
+      filteredSymbols.add(symbol);
+    }
+  }
+  for (${symbolFullName} symbol : filterSymbolsByAccessModifier(modifier, adaptedSymbols)) {
+    if (predicate.test(symbol)) {
+      filteredSymbols.add(symbol);
+    }
+  }
+
+  return new de.monticore.symboltable.SetAsListAdapter<>(filteredSymbols);
