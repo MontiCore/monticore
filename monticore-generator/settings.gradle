@@ -1,14 +1,13 @@
 /* (c) https://github.com/MontiCore/monticore */
 pluginManagement {
   repositories {
-    mavenCentral()
     if(("true").equals(getProperty('useLocalRepo'))){
       mavenLocal()
     }
     maven {
       url = repo
     }
-  
+    mavenCentral()
     gradlePluginPortal()
   }
 }

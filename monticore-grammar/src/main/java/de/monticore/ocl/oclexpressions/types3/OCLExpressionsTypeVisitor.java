@@ -297,8 +297,9 @@ public class OCLExpressionsTypeVisitor extends AbstractTypeVisitor
       result = createObscureType();
     }
     else {
-      SymTypeExpression initResult =
-          getType4Ast().getPartialTypeOfExpr(expr.getInit().getExpression());
+      SymTypeExpression initResult = expr.getInit().isPresentMCType()
+          ? getType4Ast().getPartialTypeOfTypeId(expr.getInit().getMCType())
+          : getType4Ast().getPartialTypeOfExpr(expr.getInit().getExpression());
       SymTypeExpression inDelcResult =
           evaluateInDeclarationType(expr.getIteration());
       SymTypeExpression valueResult =
