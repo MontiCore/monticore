@@ -90,6 +90,7 @@ public class MillForSuperDecoratorTest extends DecoratorTestCase {
     getMethodBy("_scope", millClass);
     getMethodBy("_traverser", millClass);
     getMethodBy("_inheritanceTraverser", millClass);
+    getMethodBy("_singleStepTraverser", millClass);
     getMethodBy("_parser", millClass);
     getMethodBy("_prettyPrint", millClass);
     getMethodBy("_typeDispatcher", millClass);

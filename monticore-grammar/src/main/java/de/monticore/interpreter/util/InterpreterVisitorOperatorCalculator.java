@@ -6,10 +6,14 @@ import de.monticore.interpreter.calculations.MICalculationBoolean;
 import de.monticore.interpreter.calculations.MICalculationDouble;
 import de.monticore.interpreter.calculations.MICalculationInt;
 import de.monticore.interpreter.calculations.MICalculationValue;
+import de.monticore.temporals.MCPeriod;
 import de.monticore.types.check.SymTypeExpression;
+import de.monticore.types3.temporal.TemporalSymTypeRelations;
 import de.monticore.values.MCValue;
 import de.monticore.values.MCValueObject;
 
+import java.time.temporal.ChronoUnit;
+import java.time.temporal.Temporal;
 import java.util.function.BiPredicate;
 import java.util.function.DoubleBinaryOperator;
 import java.util.function.IntBinaryOperator;
@@ -156,18 +160,44 @@ public class InterpreterVisitorOperatorCalculator {
       SymTypeExpression rightType,
       SymTypeExpression exprType
   ) {
-    return getEqualityBinaryCalc(
-        leftCalc,
-        rightCalc,
-        leftType,
-        rightType,
-        exprType,
-        "==",
-        (l, r) -> l == r,
-        (l, r) -> l == r,
-        (l, r) -> l == r,
-        MCValue::checkEqualityOperator
-    );
+    MICalculationBoolean calculation;
+    if (TemporalSymTypeRelations.isTemporalType(leftType)
+      && TemporalSymTypeRelations.isTemporalType(rightType)) {
+      calculation = handleEqualsTemporal(leftCalc, rightCalc, leftType, rightType, exprType);
+    }
+    else {
+      calculation = getEqualityBinaryCalc(
+          leftCalc,
+          rightCalc,
+          leftType,
+          rightType,
+          exprType,
+          "==",
+          (l, r) -> l == r,
+          (l, r) -> l == r,
+          (l, r) -> l == r,
+          MCValue::checkEqualityOperator
+      );
+    }
+    return calculation;
+  }
+
+  public MICalculationBoolean handleEqualsTemporal(
+      MICalculation leftCalc,
+      MICalculation rightCalc,
+      SymTypeExpression leftType,
+      SymTypeExpression rightType,
+      SymTypeExpression exprType
+  ) {
+    MICalculationValue leftCalcValue = leftCalc.asCalculationValue();
+    MICalculationValue rightCalcValue = rightCalc.asCalculationValue();
+
+    return frame -> {
+      MCValueObject leftValue = leftCalcValue.calculate(frame).asObject();
+      MCValueObject rightValue = rightCalcValue.calculate(frame).asObject();
+
+      return leftValue.asNativeObject().equals(rightValue.asNativeObject());
+    };
   }
 
   public MICalculation handleNotEquals(
@@ -177,94 +207,231 @@ public class InterpreterVisitorOperatorCalculator {
       SymTypeExpression rightType,
       SymTypeExpression exprType
   ) {
-    return getEqualityBinaryCalc(
-        leftCalc,
-        rightCalc,
-        leftType,
-        rightType,
-        exprType,
-        "!=",
-        (l, r) -> l != r,
-        (l, r) -> l != r,
-        (l, r) -> l != r,
-        (l, r) -> !l.checkEqualityOperator(r)
-    );
+    return handleEquals(leftCalc, rightCalc, leftType, rightType, exprType).negate();
   }
 
-  public MICalculation handleLessThan(
+  public MICalculationBoolean handleLessThan(
       MICalculation leftCalc,
       MICalculation rightCalc,
       SymTypeExpression leftType,
       SymTypeExpression rightType,
       SymTypeExpression exprType
   ) {
-    return getNumericComparisonCalc(
-        leftCalc,
-        rightCalc,
-        leftType,
-        rightType,
-        exprType,
-        "<",
-        (l, r) -> l < r,
-        (l, r) -> l < r
-    );
+    MICalculationBoolean calculation;
+    if (TemporalSymTypeRelations.isTemporalType(leftType)
+      && TemporalSymTypeRelations.isTemporalType(rightType)) {
+      calculation = handleLessThanTemporal(leftCalc, rightCalc, leftType, rightType, exprType);
+    }
+    else {
+      calculation = getNumericComparisonCalc(
+          leftCalc,
+          rightCalc,
+          leftType,
+          rightType,
+          exprType,
+          "<",
+          (l, r) -> l < r,
+          (l, r) -> l < r
+      );
+    }
+    return calculation;
   }
 
-  public MICalculation handleLessEqual(
+  public MICalculationBoolean handleLessThanTemporal(
       MICalculation leftCalc,
       MICalculation rightCalc,
       SymTypeExpression leftType,
       SymTypeExpression rightType,
       SymTypeExpression exprType
   ) {
-    return getNumericComparisonCalc(
-        leftCalc,
-        rightCalc,
-        leftType,
-        rightType,
-        exprType,
-        "<=",
-        (l, r) -> l <= r,
-        (l, r) -> l <= r
-    );
+    MICalculationBoolean calculation;
+    MICalculationValue leftCalcValue = leftCalc.asCalculationValue();
+    MICalculationValue rightCalcValue = rightCalc.asCalculationValue();
+
+    // Instant < Instant
+    if (TemporalSymTypeRelations.isInstant(leftType)
+        && TemporalSymTypeRelations.isInstant(rightType)) {
+      ChronoUnit unit;
+      // TimePoint < TimePoint
+      if (TemporalSymTypeRelations.isTimePoint(leftType)
+          && TemporalSymTypeRelations.isTimePoint(rightType)) {
+        unit = ChronoUnit.DAYS;
+      }
+      // DayTime < DayTime
+      else {
+        unit = ChronoUnit.NANOS;
+      }
+      calculation = frame -> {
+        MCValueObject leftValue = leftCalcValue.calculate(frame).asObject();
+        MCValueObject rightValue = rightCalcValue.calculate(frame).asObject();
+        Temporal leftTemporal = leftValue.asNativeObject(Temporal.class);
+        Temporal rightTemporal = rightValue.asNativeObject(Temporal.class);
+
+        return leftTemporal.until(rightTemporal, unit) > 0;
+      };
+    }
+    // Period < Period
+    else {
+      calculation = frame -> {
+        MCValueObject leftValue = leftCalcValue.calculate(frame).asObject();
+        MCValueObject rightValue = rightCalcValue.calculate(frame).asObject();
+        MCPeriod leftPeriod = leftValue.asNativeObject(MCPeriod.class);
+        MCPeriod rightPeriod = rightValue.asNativeObject(MCPeriod.class);
+
+        return leftPeriod.lessThan(rightPeriod);
+      };
+    }
+    return calculation;
   }
 
-  public MICalculation handleGreaterThan(
+  public MICalculationBoolean handleLessEqual(
       MICalculation leftCalc,
       MICalculation rightCalc,
       SymTypeExpression leftType,
       SymTypeExpression rightType,
       SymTypeExpression exprType
   ) {
-    return getNumericComparisonCalc(
-        leftCalc,
-        rightCalc,
-        leftType,
-        rightType,
-        exprType,
-        ">",
-        (l, r) -> l > r,
-        (l, r) -> l > r
-    );
+    MICalculationBoolean calculation;
+    if (TemporalSymTypeRelations.isPeriod(leftType)
+        && TemporalSymTypeRelations.isPeriod(rightType)) {
+      calculation = handleLessEqualTemporal(leftCalc, rightCalc, leftType, rightType, exprType);
+    }
+    else {
+      calculation = handleGreaterThan(leftCalc, rightCalc, leftType, rightType, exprType).negate();
+    }
+    return calculation;
   }
 
-  public MICalculation handleGreaterEqual(
+  public MICalculationBoolean handleLessEqualTemporal(
       MICalculation leftCalc,
       MICalculation rightCalc,
       SymTypeExpression leftType,
       SymTypeExpression rightType,
       SymTypeExpression exprType
   ) {
-    return getNumericComparisonCalc(
-        leftCalc,
-        rightCalc,
-        leftType,
-        rightType,
-        exprType,
-        ">=",
-        (l, r) -> l >= r,
-        (l, r) -> l >= r
-    );
+    MICalculationValue leftCalcValue = leftCalc.asCalculationValue();
+    MICalculationValue rightCalcValue = rightCalc.asCalculationValue();
+
+    return frame -> {
+      MCValueObject leftValue = leftCalcValue.calculate(frame).asObject();
+      MCValueObject rightValue = rightCalcValue.calculate(frame).asObject();
+      MCPeriod leftPeriod = leftValue.asNativeObject(MCPeriod.class);
+      MCPeriod rightPeriod = rightValue.asNativeObject(MCPeriod.class);
+
+      return leftPeriod.lessEqual(rightPeriod);
+    };
+  }
+
+  public MICalculationBoolean handleGreaterThan(
+      MICalculation leftCalc,
+      MICalculation rightCalc,
+      SymTypeExpression leftType,
+      SymTypeExpression rightType,
+      SymTypeExpression exprType
+  ) {
+    MICalculationBoolean calculation;
+    if (TemporalSymTypeRelations.isTemporalType(leftType)
+      && TemporalSymTypeRelations.isTemporalType(rightType)) {
+      calculation = handleGreaterThanTemporal(leftCalc, rightCalc, leftType, rightType, exprType);
+    }
+    else {
+      calculation = getNumericComparisonCalc(
+          leftCalc,
+          rightCalc,
+          leftType,
+          rightType,
+          exprType,
+          ">",
+          (l, r) -> l > r,
+          (l, r) -> l > r
+      );
+    }
+    return calculation;
+  }
+
+  public MICalculationBoolean handleGreaterThanTemporal(
+      MICalculation leftCalc,
+      MICalculation rightCalc,
+      SymTypeExpression leftType,
+      SymTypeExpression rightType,
+      SymTypeExpression exprType
+  ) {
+    MICalculationBoolean calculation;
+    MICalculationValue leftCalcValue = leftCalc.asCalculationValue();
+    MICalculationValue rightCalcValue = rightCalc.asCalculationValue();
+
+    // Instant > Instant
+    if (TemporalSymTypeRelations.isInstant(leftType)
+        && TemporalSymTypeRelations.isInstant(rightType)) {
+      ChronoUnit unit;
+      // TimePoint > TimePoint
+      if (TemporalSymTypeRelations.isTimePoint(leftType)
+          && TemporalSymTypeRelations.isTimePoint(rightType)) {
+        unit = ChronoUnit.DAYS;
+      }
+      // DayTime > DayTime
+      else {
+        unit = ChronoUnit.NANOS;
+      }
+      calculation = frame -> {
+        MCValueObject leftValue = leftCalcValue.calculate(frame).asObject();
+        MCValueObject rightValue = rightCalcValue.calculate(frame).asObject();
+        Temporal leftTemporal = leftValue.asNativeObject(Temporal.class);
+        Temporal rightTemporal = rightValue.asNativeObject(Temporal.class);
+
+        return leftTemporal.until(rightTemporal, unit) < 0;
+      };
+    }
+    // Period > Period
+    else {
+      calculation = frame -> {
+        MCValueObject leftValue = leftCalcValue.calculate(frame).asObject();
+        MCValueObject rightValue = rightCalcValue.calculate(frame).asObject();
+        MCPeriod leftPeriod = leftValue.asNativeObject(MCPeriod.class);
+        MCPeriod rightPeriod = rightValue.asNativeObject(MCPeriod.class);
+
+        return leftPeriod.greaterThan(rightPeriod);
+      };
+    }
+    return calculation;
+  }
+
+  public MICalculationBoolean handleGreaterEqual(
+      MICalculation leftCalc,
+      MICalculation rightCalc,
+      SymTypeExpression leftType,
+      SymTypeExpression rightType,
+      SymTypeExpression exprType
+  ) {
+    MICalculationBoolean calculation;
+    if (TemporalSymTypeRelations.isPeriod(leftType)
+        && TemporalSymTypeRelations.isPeriod(rightType)) {
+      calculation = handleGreaterEqualTemporal(leftCalc, rightCalc, leftType, rightType, exprType);
+    }
+    else {
+      calculation = handleLessThan(leftCalc, rightCalc, leftType, rightType, exprType).negate();
+    }
+    return calculation;
+  }
+
+  public MICalculationBoolean handleGreaterEqualTemporal(
+      MICalculation leftCalc,
+      MICalculation rightCalc,
+      SymTypeExpression leftType,
+      SymTypeExpression rightType,
+      SymTypeExpression exprType
+  ) {
+    MICalculationValue leftCalcValue = leftCalc.asCalculationValue();
+    MICalculationValue rightCalcValue = rightCalc.asCalculationValue();
+
+    return frame -> {
+      MCValueObject leftValue = leftCalcValue.calculate(frame).asObject();
+      MCValueObject rightValue = rightCalcValue.calculate(frame).asObject();
+      MCPeriod leftPeriod = leftValue.asNativeObject(MCPeriod.class);
+      MCPeriod rightPeriod = rightValue.asNativeObject(MCPeriod.class);
+
+      return leftPeriod.greaterEqual(rightPeriod);
+    };
   }
 
   public MICalculation handleBooleanAnd(
