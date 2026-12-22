@@ -1091,7 +1091,22 @@ public class CompileTimeTypeCalculator {
     // s. a. JLS 21 18.5.2
     // support calls to generic methods without a given target type,
     // e.g., id(1) here, id will have type int -> int
-    if (funcInfo.hasReturnTargetType()) {
+
+    // in Java: standalone expression
+    // we avoid adding the constraint here, as it is not needed.
+    // Adding it would break if only castability is given,
+    // e.g., (int) getLong()
+    // instead of adding a castability constrain,
+    // we simply don't provide the target type if not required,
+    // and any checks for castability happens in the type system
+    // at the position of the cast.
+    // There are very specific edge-cases,
+    // that could be improved by such a constrained,
+    // but that is as of writing not even remotely worth the effort.
+
+    if (funcInfo.hasReturnTargetType() &&
+        TypeParameterRelations.hasInferenceVariables(func.getType())
+    ) {
       List<Constraint> newConstraints = new ArrayList<>();
       SymTypeExpression capReturnType;
       // This check could be optimized further (s. Java Spec 21 18.5.2.1)
@@ -1200,7 +1215,7 @@ public class CompileTimeTypeCalculator {
         + printFunctionForLog(infResult.getResolvedFunction())
         + (funcInfo.hasReturnTargetType()
         ? " with the target type "
-          + funcInfo.getReturnTargetType().printFullName()
+        + funcInfo.getReturnTargetType().printFullName()
         : "") + ".";
     if (invocationType.isEmpty()) {
       Log.error("0xFD447 cannot resolve function invocation type"

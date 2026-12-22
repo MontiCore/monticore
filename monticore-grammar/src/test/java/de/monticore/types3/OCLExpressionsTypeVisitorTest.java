@@ -165,6 +165,14 @@ public class OCLExpressionsTypeVisitorTest extends AbstractTypeVisitorTest {
         "iterate { int a in {1,2,3}; List<int> l = [0] : l = l }",
         "List<int>"
     );
+    checkExpr(
+        "iterate { int a in {1,2,3}; long acc = 0 : acc = acc + a }",
+        "long"
+    );
+    checkExpr(
+        "iterate { int a in {1,2,3}; Person acc = null : acc = varPerson }",
+        "Person"
+    );
   }
 
   @Test

@@ -59,6 +59,10 @@ public class UglyExpressionsTypeVisitorTest extends AbstractTypeVisitorTest {
     // un-/boxing
     checkExpr("(int)varInteger", "int");
     checkExpr("(java.lang.Integer)varint", "java.lang.Integer");
+    // cast function result
+    // (specifically with a type that cannot be the target type)
+    inScope(OOSymbolsMill.globalScope(), function("longProvider", _longSymType));
+    checkExpr("(int)longProvider()", "int");
   }
 
   @Test
@@ -139,11 +143,11 @@ public class UglyExpressionsTypeVisitorTest extends AbstractTypeVisitorTest {
     checkExpr("new List()", "List<int>", "List<int>");
     checkExpr("new List(1)", "List<int>", "List<int>");
     checkExpr("new List(1)", "List<int>");
-    
+
     checkExpr("new List<>()", "List<int>", "List<int>");
     checkExpr("new List<>(1)", "List<int>", "List<int>");
     checkExpr("new List<>(1)", "List<int>");
-    
+
     checkExpr("new List<int>()", "List<int>", "List<int>");
     checkExpr("new List<int>(1)", "List<int>", "List<int>");
     checkExpr("new List<int>(1)", "List<int>");
