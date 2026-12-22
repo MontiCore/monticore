@@ -205,7 +205,7 @@ public class MCGenPluginTest {
       // and fetch the reported files
       List<File> reported = incGenData.__testGetGenFiles().stream()
               .filter(p -> !p.toString()
-                      .contains(filePath_build_mc_reports)) // remove reported report (since it apprently is reported?)
+                      .contains(filePath_build_mc_reports)) // remove reported report (since it apparently is reported?)
               .sorted().toList();
 
       assertIterableEquals(real, reported,
