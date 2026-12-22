@@ -11,7 +11,8 @@ ${signature("ruleClassName")}
         m.${ast.getObjectName()}_${ast.getOldValue()}_before_pos,
         ${ast.getOldValueGetter()});
 
-    this.modelAccessor.notifyListModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", m.${ast.getObjectName()}_${ast.getOldValue()}_before_pos, ModificationOp.SET, null, ${ast.getObjectGetter()}.${ast.getGetter()}());
+    notifyCreationIfUnknown(${ast.getOldValueGetter()});
+    this.modelAccessor.notifyListModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", m.${ast.getObjectName()}_${ast.getOldValue()}_before_pos, ModificationOp.SET, null, ${ast.getOldValueGetter()});
     this.modelAccessor.notifyNodeAttach(${ast.getOldValueGetter()}, ${ast.getObjectGetter()});
 
     <#if ast.isOldValueWithinOpt()>}</#if>
@@ -51,7 +52,11 @@ ${signature("ruleClassName")}
     //undo deletion of a list or single object
     <#if ast.isAttributeOptional()>
         ${ast.getObjectGetter()}.${ast.getSetter()}(m.${ast.getObjectName()}_${ast.getOldValue()}_before);
-        this.modelAccessor.notifyModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", ModificationOp.SET, null, m.${ast.getObjectName()}_${ast.getOldValue()}_before);
+        if (m.${ast.getObjectName()}_${ast.getOldValue()}_before != null) {
+          notifyCreationIfUnknown(m.${ast.getObjectName()}_${ast.getOldValue()}_before);
+          this.modelAccessor.notifyModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", ModificationOp.SET, null, m.${ast.getObjectName()}_${ast.getOldValue()}_before);
+          this.modelAccessor.notifyNodeAttach(m.${ast.getObjectName()}_${ast.getOldValue()}_before, ${ast.getObjectGetter()});
+        }
     </#if>
 
     <#if ast.isOldValueWithinOpt()>}</#if>

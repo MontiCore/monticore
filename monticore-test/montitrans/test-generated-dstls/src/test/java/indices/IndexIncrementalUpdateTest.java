@@ -567,6 +567,154 @@ public class IndexIncrementalUpdateTest {
     assertSame(sc.get(), ma.getParentIndex().getParent(known));
   }
 
+  /** Undoing an addition immediately removes the created node from the indices */
+  @Test
+  public void testUndoAddition() throws IOException {
+    StatechartParser px = StatechartMill.parser();
+    Optional<ASTStatechart> sc = px.parse("src/test/resources/trafo/PedestrianLight.sc");
+
+    assertTrue(sc.isPresent());
+    assertFalse(px.hasErrors());
+
+    ModelAccessor ma = new ModelAccessor(StatechartMill::inheritanceTraverser, sc.get());
+    Set<ASTNode> nodesBefore = Set.copyOf(ma.getCandidateIndex().getAllNodes());
+
+    AddNewState trafo = new AddNewState(ma).set_$newState("New");
+    assertTrue(trafo.doAll());
+    ASTState created = sc.get().getState(2);
+
+    IncrementalTestListener testListener = new IncrementalTestListener();
+    ma.attachListener(testListener);
+    trafo.undoReplacement();
+
+    assertEquals(2, sc.get().getStateList().size());
+    assertEquals(nodesBefore, Set.copyOf(ma.getCandidateIndex().getAllNodes()));
+
+    testListener.assertNumberOfNotifications(4);
+    testListener.assertTransformationStartCall(0,
+        call -> assertEquals("de.monticore.tf.AddNewState", call.transformationName()));
+    testListener.assertASTNodeListModificationCall(1, call -> {
+      assertEquals(2, call.idx());
+      assertEquals(ModificationOp.UNSET, call.modificationType());
+      assertSame(created, call.oldValue());
+    });
+    testListener.assertASTNodeDetachCall(2, call -> assertSame(created, call.node()));
+    testListener.assertTransformationEndCall(3,
+        call -> assertEquals("de.monticore.tf.AddNewState", call.transformationName()));
+  }
+
+  /** Undoing a removal adds the removed node and its whole subtree to the indices again */
+  @Test
+  public void testUndoRemoval() throws IOException {
+    StatechartParser px = StatechartMill.parser();
+    Optional<ASTStatechart> sc = px.parse("src/test/resources/trafo/PedestrianLight.sc");
+
+    assertTrue(sc.isPresent());
+    assertFalse(px.hasErrors());
+
+    ModelAccessor ma = new ModelAccessor(StatechartMill::inheritanceTraverser, sc.get());
+    Set<ASTNode> nodesBefore = Set.copyOf(ma.getCandidateIndex().getAllNodes());
+    ASTState parent = sc.get().getState(1);
+    ASTTransition removed = parent.getTransition(0);
+
+    RemoveInnerTransition trafo =
+        new RemoveInnerTransition(ma).set_$from("Red").set_$to("Green");
+    assertTrue(trafo.doAll());
+    assertFalse(ma.getCandidateIndex().contains(removed));
+
+    IncrementalTestListener testListener = new IncrementalTestListener();
+    ma.attachListener(testListener);
+    trafo.undoReplacement();
+
+    assertSame(removed, parent.getTransition(0));
+    assertEquals(nodesBefore, Set.copyOf(ma.getCandidateIndex().getAllNodes()));
+    assertSame(parent, ma.getParentIndex().getParent(removed));
+
+    // the value of the modification is the restored node (and not the whole list)
+    List<IncrementalTestListener.ASTNodeListModificationCall> additions =
+        listAdditions(testListener, parent);
+    assertEquals(1, additions.size());
+    assertEquals(0, additions.get(0).idx());
+    assertSame(removed, additions.get(0).newValue());
+  }
+
+  /** Undoing the move of a single state into a created state */
+  @Test
+  public void testUndoMoveIntoCreatedState() throws IOException {
+    StatechartParser px = StatechartMill.parser();
+    Optional<ASTStatechart> sc = px.parse("src/test/resources/trafo/PedestrianLight.sc");
+
+    assertTrue(sc.isPresent());
+    assertFalse(px.hasErrors());
+
+    ModelAccessor ma = new ModelAccessor(StatechartMill::inheritanceTraverser, sc.get());
+    Set<ASTNode> nodesBefore = Set.copyOf(ma.getCandidateIndex().getAllNodes());
+    List<ASTState> statesBefore = List.copyOf(sc.get().getStateList());
+
+    WrapStateInNewState trafo = new WrapStateInNewState(ma).set_$newState("Wrapper");
+    assertTrue(trafo.doAll());
+    ASTState wrapper = trafo.get_state_1();
+    List<ASTState> movedStates = List.copyOf(wrapper.getStateList());
+    assertEquals(1, movedStates.size());
+
+    IncrementalTestListener testListener = new IncrementalTestListener();
+    ma.attachListener(testListener);
+    trafo.undoReplacement();
+
+    assertEquals(statesBefore, sc.get().getStateList());
+    assertEquals(nodesBefore, Set.copyOf(ma.getCandidateIndex().getAllNodes()));
+    assertMovedBack(movedStates, wrapper, sc.get(), ma, testListener);
+  }
+
+  /** Undoing the move of a list of states into a created state */
+  @Test
+  public void testUndoMoveListIntoCreatedState() throws IOException {
+    StatechartParser px = StatechartMill.parser();
+    Optional<ASTStatechart> sc = px.parse("src/test/resources/trafo/PedestrianLight.sc");
+
+    assertTrue(sc.isPresent());
+    assertFalse(px.hasErrors());
+
+    ModelAccessor ma = new ModelAccessor(StatechartMill::inheritanceTraverser, sc.get());
+    Set<ASTNode> nodesBefore = Set.copyOf(ma.getCandidateIndex().getAllNodes());
+    List<ASTState> statesBefore = List.copyOf(sc.get().getStateList());
+
+    WrapStatesInNewState trafo = new WrapStatesInNewState(ma).set_$newState("Wrapper");
+    assertTrue(trafo.doAll());
+    ASTState wrapper = trafo.get_state_1();
+    assertEquals(statesBefore, wrapper.getStateList());
+
+    IncrementalTestListener testListener = new IncrementalTestListener();
+    ma.attachListener(testListener);
+    trafo.undoReplacement();
+
+    assertEquals(statesBefore, sc.get().getStateList());
+    assertEquals(nodesBefore, Set.copyOf(ma.getCandidateIndex().getAllNodes()));
+    assertMovedBack(statesBefore, wrapper, sc.get(), ma, testListener);
+  }
+
+  /** Checks that the states were moved from the created object back to their old parent */
+  protected void assertMovedBack(List<ASTState> movedStates, ASTState created,
+      ASTStatechart oldParent, ModelAccessor ma, IncrementalTestListener testListener) {
+    assertTrue(created.getStateList().isEmpty());
+    for (ASTState moved : movedStates) {
+      assertSame(oldParent, ma.getParentIndex().getParent(moved));
+
+      int removal = indexOfListModification(testListener, created, moved, null);
+      int detach = testListener.getNotifications()
+          .indexOf(new IncrementalTestListener.ASTNodeDetachCall(moved, created));
+      int addition = indexOfListModification(testListener, oldParent, null, moved);
+      int attach = testListener.getNotifications()
+          .indexOf(new IncrementalTestListener.ASTNodeAttachCall(moved, oldParent));
+      assertTrue(removal >= 0, "missing removal of " + moved.getName());
+      assertTrue(removal < detach, "removal has to precede detach of " + moved.getName());
+      assertTrue(detach < addition, "detach has to precede addition of " + moved.getName());
+      assertTrue(addition < attach, "addition has to precede attach of " + moved.getName());
+    }
+    assertTrue(testListener.getNotifications().stream()
+        .noneMatch(IncrementalTestListener.ASTNodeCreationCall.class::isInstance));
+  }
+
   /** The list modifications adding an element to the given node */
   protected List<IncrementalTestListener.ASTNodeListModificationCall> listAdditions(
       IncrementalTestListener testListener, ASTState node) {

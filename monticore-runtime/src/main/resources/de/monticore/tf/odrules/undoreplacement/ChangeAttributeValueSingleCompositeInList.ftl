@@ -10,6 +10,7 @@ ${signature("ruleClassName")}
       ${ast.getObjectGetter()}.${ast.getGetter()}().add(m.${ast.getObjectName()}_${ast.getOldValue()}_before.get(d), d);
 
       // TODO: REPLACE instead of SET
+      notifyCreationIfUnknown(d);
       this.modelAccessor.notifyListModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", m.${ast.getObjectName()}_${ast.getOldValue()}_before.get(d), ModificationOp.SET, null, d);
       this.modelAccessor.notifyNodeAttach(d, ${ast.getObjectGetter()});
     }
@@ -39,6 +40,7 @@ ${signature("ruleClassName")}
     if (m.${ast.getObjectName()}_${ast.getOldValue()}_before != null) {
       ${ast.getObjectGetter()}.${ast.getSetter()}(m.${ast.getObjectName()}_${ast.getOldValue()}_before);
 
+      notifyCreationIfUnknown(${ast.getObjectGetter()}.${ast.getGetter()}());
       this.modelAccessor.notifyModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", ModificationOp.SET, null, ${ast.getObjectGetter()}.${ast.getGetter()}());
       this.modelAccessor.notifyNodeAttach(${ast.getObjectGetter()}.${ast.getGetter()}(), ${ast.getObjectGetter()});
     }

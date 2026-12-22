@@ -11,7 +11,8 @@
     if (d.isPresent()) {
       ${ast.getObjectGetter()}.get(${ast.getOldValueGetter()}.indexOf(d)).${ast.getGetter()}().add(m.${ast.getObjectName()}_${ast.getOldValue()}_before.get(d.get()), d.get());
 
-      this.modelAccessor.notifyListModification(${ast.getObjectGetter()}.get(${ast.getOldValueGetter()}.indexOf(d)), "${ast.getAttributeName()}", ${ast.getObjectGetter()}.get(${ast.getOldValueGetter()}.indexOf(d)).${ast.getGetter()}().size(), ModificationOp.SET, null, d.get());
+      notifyCreationIfUnknown(d.get());
+      this.modelAccessor.notifyListModification(${ast.getObjectGetter()}.get(${ast.getOldValueGetter()}.indexOf(d)), "${ast.getAttributeName()}", m.${ast.getObjectName()}_${ast.getOldValue()}_before.get(d.get()), ModificationOp.SET, null, d.get());
       this.modelAccessor.notifyNodeAttach(d.get(), ${ast.getObjectGetter()}.get(${ast.getOldValueGetter()}.indexOf(d)));
     }
   }
@@ -20,7 +21,8 @@
     ${ast.getType()} d = ${ast.getOldValueGetter()}.get(i);
     ${ast.getObjectGetter()}.get(${ast.getOldValueGetter()}.indexOf(d)).${ast.getGetter()}().add(m.${ast.getObjectName()}_${ast.getOldValue()}_before.get(d), d);
 
-    this.modelAccessor.notifyListModification(${ast.getObjectGetter()}.get(${ast.getOldValueGetter()}.indexOf(d)), "${ast.getAttributeName()}", ${ast.getObjectGetter()}.get(${ast.getOldValueGetter()}.indexOf(d)).${ast.getGetter()}().size(), ModificationOp.SET, null, d);
+    notifyCreationIfUnknown(d);
+    this.modelAccessor.notifyListModification(${ast.getObjectGetter()}.get(${ast.getOldValueGetter()}.indexOf(d)), "${ast.getAttributeName()}", m.${ast.getObjectName()}_${ast.getOldValue()}_before.get(d), ModificationOp.SET, null, d);
     this.modelAccessor.notifyNodeAttach(d, ${ast.getObjectGetter()}.get(${ast.getOldValueGetter()}.indexOf(d)));
   }
     </#if>
@@ -69,8 +71,9 @@
   for (${ast.getObjectType()} d : m.${ast.getObjectName()}_${ast.getOldValue()}_before.keySet()) {
     d.${ast.getSetter()}(m.${ast.getObjectName()}_${ast.getOldValue()}_before.get(d));
 
-    this.modelAccessor.notifyNodeAttach(d.${ast.getGetter()}(), d);
+    notifyCreationIfUnknown(d.${ast.getGetter()}());
     this.modelAccessor.notifyModification(d, "${ast.getAttributeName()}", ModificationOp.SET, null, d.${ast.getGetter()}());
+    this.modelAccessor.notifyNodeAttach(d.${ast.getGetter()}(), d);
   }
 <#elseif !ast.attributeIterated && !ast.isValueWithinList()>
   // single attribute (not in a list)

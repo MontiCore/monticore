@@ -21,10 +21,11 @@
   }
 
   /**
-   * Notifies about the creation of a node (and its subtree), which was not created by the
-   * transformation but set from external. Nodes that are already part of the model are skipped.
+   * Notifies about the creation of a node (and its subtree), if it is not known to the indices.
+   * This is the case for nodes that were set from external instead of being created by the
+   * transformation and for deleted nodes that are restored by an undo.
    */
-  protected void notifyExternalNode(ASTNode node) {
+  protected void notifyCreationIfUnknown(ASTNode node) {
     if (!modelAccessor.getCandidateIndex().contains(node)) {
       notifyDeepClone(node);
     }
