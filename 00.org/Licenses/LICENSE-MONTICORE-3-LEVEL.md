@@ -36,6 +36,7 @@ Developers may even put their own License label on it.
 language workbench, then the result falls under the pretty liberal 
 BSD 3 Clause license 
 (see [BSD-3-Clause](https://github.com/MontiCore/monticore/tree/master/00.org/Licenses/LICENSE-BSD3CLAUSE.md)).
+This is e.g. the case for all UML and SysML tools (unless stated differently).
 
 * (Level 3) **MontiCore**: the main LWB components are published in 
 GitHub under the LGPL license (see 
@@ -62,15 +63,21 @@ fully anonymous statistics report (see file) to the developers.
 
 ## MontiCore 3-Level License on Files 
 
-This repository for the MontiCore language workbench contains three 
+This repository for the MontiCore language workbench contains the following 
 kinds of artifacts: 
 
 * Java-files that are executed in the MontiCore LWB. They are under 
 LGPL licence.
 
 * Java-files that belong to the runtime environment (RTE) and are thus 
-copied to the generated code. They are under BSD 3 Clause license.
+copied to the generated code. They are under BSD 3 Clause license
+(so rather liberal in use).
 
+* Library models, such as predefined UML class diagrams, Statecharts, 
+SysML models or MontiCore grammars. For a deliberate use, e.g. for 
+code generation or composition, 
+they are also only under BSD 3 Clause license. 
+ 
 * Templates executed during generation of tool code. 
 They are also only under BSD 3 Clause license, 
 because parts of them are copied to the generated code. 
@@ -78,18 +85,23 @@ because parts of them are copied to the generated code.
 ## MontiCore 3-Level License on Tool and Language Repositories 
 
 Other MontiCore repositories contain complete or incomplete tools as well as
-MontiCore language components. They contain again three 
+MontiCore language components. They contain again several 
 kinds of artifacts: 
 
 * Grammars that are used to define language components in the MontiCore LWB. 
-They are under LGPL licence, but these can be extended by own grammars freely.
+They are under BSD 3 Clause licence and can be extended by own grammars freely.
 
 * Java-files that are executed in the tool (belonging to the tool RTE). 
 They are under BSD 3 Clause license.
 
-* Java-files that belong to the product runtime environment (RTE) are 
+* Java-files that belong to the product runtime environment (product RTE) are 
 completely free without restriction.
 
+* Tool specific library models, such as predefined UML class diagrams, Statecharts, 
+SysML models or MontiCore grammars. For a deliberate use, e.g. for 
+code generation or composition, 
+they are completely free without restriction. 
+ 
 * Templates executed by the tool during generation of product code. 
 They also are completely free without restriction,
 because parts of them are copied to the generated code. 
