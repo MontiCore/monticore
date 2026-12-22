@@ -11,8 +11,10 @@ import de.monticore.types.check.TypeCheck1Deprecations;
 import de.se_rwth.commons.logging.Log;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Predicate;
 
 public  interface IOOSymbolsScope extends IOOSymbolsScopeTOP  {
@@ -94,7 +96,7 @@ public  interface IOOSymbolsScope extends IOOSymbolsScopeTOP  {
    */
   @Override
   default List<VariableSymbol> resolveVariableLocallyMany(boolean foundSymbols, String name, AccessModifier modifier, Predicate<VariableSymbol> predicate){
-    final List<de.monticore.symbols.basicsymbols._symboltable.VariableSymbol> resolvedSymbols = new ArrayList<>();
+    final List<VariableSymbol> resolvedSymbols = new ArrayList<>();
 
     try {
       Optional<VariableSymbol> resolvedSymbol = filterVariable(name, getVariableSymbols());
@@ -106,26 +108,31 @@ public  interface IOOSymbolsScope extends IOOSymbolsScopeTOP  {
     // add all symbols of sub kinds of the current kind
     resolvedSymbols.addAll(resolveVariableSubKinds(foundSymbols, name, modifier, predicate));
 
-    // filter out symbols that are not included within the access modifier
-    List<de.monticore.symbols.basicsymbols._symboltable.VariableSymbol> filteredSymbols = filterSymbolsByAccessModifier(modifier, resolvedSymbols);
-    filteredSymbols =
-        filteredSymbols.stream().filter(predicate).collect(java.util.stream.Collectors.toList());
-
     //try to find adapted one
-    filteredSymbols.addAll(resolveAdaptedVariableLocallyMany(foundSymbols, name, modifier, predicate));
-    filteredSymbols = filterSymbolsByAccessModifier(modifier, filteredSymbols);
-    filteredSymbols =
-        filteredSymbols.stream().filter(predicate).collect(java.util.stream.Collectors.toList());
+    final List<VariableSymbol> adaptedSymbols = resolveAdaptedVariableLocallyMany(foundSymbols, name, modifier, predicate);
 
-    return filteredSymbols;
+    // filter out symbols that are not included within the access modifier or do not satisfy the predicate
+    final Set<VariableSymbol> filteredSymbols = new LinkedHashSet<>();
+    for (VariableSymbol symbol : filterSymbolsByAccessModifier(modifier, resolvedSymbols)) {
+      if (predicate.test(symbol)) {
+        filteredSymbols.add(symbol);
+      }
+    }
+    for (VariableSymbol symbol : filterSymbolsByAccessModifier(modifier, adaptedSymbols)) {
+      if (predicate.test(symbol)) {
+        filteredSymbols.add(symbol);
+      }
+    }
+
+    return new ArrayList<>(filteredSymbols);
   }
 
   @Override
   default List<FunctionSymbol> resolveFunctionLocallyMany(boolean foundSymbols, String name, AccessModifier modifier, Predicate<FunctionSymbol> predicate) {
-    final List<de.monticore.symbols.basicsymbols._symboltable.FunctionSymbol> resolvedSymbols = new ArrayList<>();
+    final List<FunctionSymbol> resolvedSymbols = new ArrayList<>();
 
     try {
-      Optional<de.monticore.symbols.basicsymbols._symboltable.FunctionSymbol> resolvedSymbol = filterFunction(name, getFunctionSymbols());
+      Optional<FunctionSymbol> resolvedSymbol = filterFunction(name, getFunctionSymbols());
       resolvedSymbol.ifPresent(resolvedSymbols::add);
     } catch (de.monticore.symboltable.resolving.ResolvedSeveralEntriesForSymbolException e) {
       resolvedSymbols.addAll(e.getSymbols());
@@ -134,17 +141,22 @@ public  interface IOOSymbolsScope extends IOOSymbolsScopeTOP  {
     // add all symbols of sub kinds of the current kind
     resolvedSymbols.addAll(resolveFunctionSubKinds(foundSymbols, name, modifier, predicate));
 
-    // filter out symbols that are not included within the access modifier
-    List<de.monticore.symbols.basicsymbols._symboltable.FunctionSymbol> filteredSymbols = filterSymbolsByAccessModifier(modifier, resolvedSymbols);
-    filteredSymbols =
-        filteredSymbols.stream().filter(predicate).collect(java.util.stream.Collectors.toList());
-
     //try to find adapted one
-    filteredSymbols.addAll(resolveAdaptedFunctionLocallyMany(foundSymbols, name, modifier, predicate));
-    filteredSymbols = filterSymbolsByAccessModifier(modifier, filteredSymbols);
-    filteredSymbols =
-        filteredSymbols.stream().filter(predicate).collect(java.util.stream.Collectors.toList());
+    final List<FunctionSymbol> adaptedSymbols = resolveAdaptedFunctionLocallyMany(foundSymbols, name, modifier, predicate);
 
-    return filteredSymbols;
+    // filter out symbols that are not included within the access modifier or do not satisfy the predicate
+    final Set<FunctionSymbol> filteredSymbols = new LinkedHashSet<>();
+    for (FunctionSymbol symbol : filterSymbolsByAccessModifier(modifier, resolvedSymbols)) {
+      if (predicate.test(symbol)) {
+        filteredSymbols.add(symbol);
+      }
+    }
+    for (FunctionSymbol symbol : filterSymbolsByAccessModifier(modifier, adaptedSymbols)) {
+      if (predicate.test(symbol)) {
+        filteredSymbols.add(symbol);
+      }
+    }
+
+    return new ArrayList<>(filteredSymbols);
   }
 }
