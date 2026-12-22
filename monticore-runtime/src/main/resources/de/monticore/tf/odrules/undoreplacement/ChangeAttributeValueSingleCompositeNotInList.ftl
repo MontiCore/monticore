@@ -75,12 +75,16 @@ ${signature("ruleClassName")}
 
     <#if ast.isAttributeOptional()>
         if(${ast.getObjectGetter()}.${ast.getGetIsPresent()}){
+          // the restored value was removed from the indices at the end of the replacement
+          notifyCreationIfUnknown(m.${ast.getObjectName()}_${ast.getValue()}_before);
           this.modelAccessor.notifyModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", ModificationOp.REPLACE, ${valueName}_${ast.getAttributeName()}_oldValue, ${ast.getObjectGetter()}.${ast.getGetter()}());
           this.modelAccessor.notifyNodeAttach(m.${ast.getObjectName()}_${ast.getValue()}_before, ${ast.getObjectGetter()});
         } else {
           this.modelAccessor.notifyModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", ModificationOp.UNSET, ${valueName}_${ast.getAttributeName()}_oldValue, null);
         }
     <#else>
+        // the restored value was removed from the indices at the end of the replacement
+        notifyCreationIfUnknown(m.${ast.getObjectName()}_${ast.getValue()}_before);
         this.modelAccessor.notifyModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", ModificationOp.REPLACE, ${valueName}_${ast.getAttributeName()}_oldValue, ${ast.getObjectGetter()}.${ast.getGetter()}());
         this.modelAccessor.notifyNodeAttach(m.${ast.getObjectName()}_${ast.getValue()}_before, ${ast.getObjectGetter()});
     </#if>

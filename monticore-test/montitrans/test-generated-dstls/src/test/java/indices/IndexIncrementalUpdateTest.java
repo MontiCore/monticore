@@ -843,6 +843,75 @@ public class IndexIncrementalUpdateTest {
     assertIndicesUpToDate(ma, sc.get());
   }
 
+  /** A single value that is replaced by another one is detached from its parent */
+  @Test
+  public void testReplaceSingleValue() throws Exception {
+    StatechartParser px = StatechartMill.parser();
+    Optional<ASTStatechart> sc = px.parse("src/test/resources/trafo/PedestrianLight.sc");
+
+    assertTrue(sc.isPresent());
+    assertFalse(px.hasErrors());
+
+    ModelAccessor ma = new ModelAccessor(StatechartMill::inheritanceTraverser, sc.get());
+    Set<ASTNode> nodesBefore = Set.copyOf(ma.getCandidateIndex().getAllNodes());
+    IncrementalTestListener testListener = new IncrementalTestListener();
+    ma.attachListener(testListener);
+
+    EliminateDo trafo = new EliminateDo(ma).set_$s("Red");
+    ASTState red = sc.get().getState(1).getState(0);
+    ASTEntryAction oldEntry = red.getEntryAction();
+    assertTrue(trafo.doAll());
+    ASTEntryAction newEntry = red.getEntryAction();
+    assertNotSame(oldEntry, newEntry);
+
+    int detach = testListener.getNotifications()
+        .indexOf(new IncrementalTestListener.ASTNodeDetachCall(oldEntry, red));
+    int attach = testListener.getNotifications()
+        .indexOf(new IncrementalTestListener.ASTNodeAttachCall(newEntry, red));
+    assertTrue(detach >= 0, "missing detach of the replaced value");
+    assertTrue(detach < attach, "detach has to precede attach");
+    assertTrue(testListener.getNotifications().contains(new IncrementalTestListener.ASTNodeModificationCall(
+        red, "entryAction", ModificationOp.REPLACE, oldEntry, newEntry)));
+    assertIndicesUpToDate(ma, sc.get());
+
+    trafo.undoReplacement();
+    assertSame(oldEntry, red.getEntryAction());
+    assertEquals(nodesBefore, Set.copyOf(ma.getCandidateIndex().getAllNodes()));
+    assertIndicesUpToDate(ma, sc.get());
+  }
+
+  /** Setting an absent optional single value is a SET (and not a REPLACE) modification */
+  @Test
+  public void testSetAbsentSingleValue() throws Exception {
+    StatechartParser px = StatechartMill.parser();
+    Optional<ASTStatechart> sc = px.parse("src/test/resources/trafo/SC_withDo.sc");
+
+    assertTrue(sc.isPresent());
+    assertFalse(px.hasErrors());
+
+    ModelAccessor ma = new ModelAccessor(StatechartMill::inheritanceTraverser, sc.get());
+    Set<ASTNode> nodesBefore = Set.copyOf(ma.getCandidateIndex().getAllNodes());
+    IncrementalTestListener testListener = new IncrementalTestListener();
+    ma.attachListener(testListener);
+
+    EliminateDo trafo = new EliminateDo(ma);
+    ASTState state = sc.get().getState(0);
+    assertFalse(state.isPresentEntryAction());
+    assertTrue(trafo.doAll());
+
+    assertTrue(testListener.getNotifications().contains(new IncrementalTestListener.ASTNodeModificationCall(
+        state, "entryAction", ModificationOp.SET, null, state.getEntryAction())));
+    assertTrue(testListener.getNotifications().stream()
+        .noneMatch(c -> c instanceof IncrementalTestListener.ASTNodeModificationCall mod
+            && mod.modificationType() == ModificationOp.REPLACE && mod.oldValue() == null));
+    assertIndicesUpToDate(ma, sc.get());
+
+    trafo.undoReplacement();
+    assertFalse(state.isPresentEntryAction());
+    assertEquals(nodesBefore, Set.copyOf(ma.getCandidateIndex().getAllNodes()));
+    assertIndicesUpToDate(ma, sc.get());
+  }
+
   /**
    * Checks that the indices match the current model: the candidate index contains exactly the nodes of
    * the model and the parent index knows the actual parent of every node.
