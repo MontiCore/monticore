@@ -30,13 +30,18 @@
   // in a list is changed
   // attribute is a list
   // Left side in a List but right side is not
+  // every object got its own copy: remove the copies, which the object contains
   for(int i = 0; i < ${ast.getObjectGetter()}.size(); i++){
-    ${ast.getType()} d_copy = (${ast.getType()}) m.${ast.getObjectName()}_${ast.getValue()}_before.keySet().iterator().next();
-    int valIdx = ${ast.getObjectGetter()}.get(i).${ast.getGetter()}().indexOf(d_copy);
-    ${ast.getObjectGetter()}.get(i).${ast.getUnsetter()}(d_copy);
+    for (${ast.getType()} d_copy : m.${ast.getObjectName()}_${ast.getValue()}_before.keySet()) {
+      int valIdx = ${ast.getObjectGetter()}.get(i).${ast.getGetter()}().indexOf(d_copy);
+      if (valIdx < 0) {
+        continue;
+      }
+      ${ast.getObjectGetter()}.get(i).${ast.getUnsetter()}(d_copy);
 
-    this.modelAccessor.notifyListModification(${ast.getObjectGetter()}.get(i), "${ast.getAttributeName()}", valIdx, ModificationOp.UNSET, d_copy, null);
-    this.modelAccessor.notifyNodeDetach(d_copy, ${ast.getObjectGetter()}.get(i));
+      this.modelAccessor.notifyListModification(${ast.getObjectGetter()}.get(i), "${ast.getAttributeName()}", valIdx, ModificationOp.UNSET, d_copy, null);
+      this.modelAccessor.notifyNodeDetach(d_copy, ${ast.getObjectGetter()}.get(i));
+    }
   }
 <#elseif ast.attributeIterated && !ast.copy>
   // in a list is changed
@@ -54,13 +59,18 @@
   // in a list is changed
   // attribute is a list
   // delete copied items
+  // remove each copy from the object it was added to (the index is determined before the removal)
   for (${ast.getType()} d : ${ast.getValueGetter()}) {
+    ${ast.getObjectType()} ${ast.getObjectName()} = ${ast.getObjectGetter()}.get(${ast.getValueGetter()}.indexOf(d));
     for (${ast.getType()} d_copy : m.${ast.getObjectName()}_${ast.getValue()}_before.keySet()) {
-      int valIdx = ${ast.getValueGetter()}.indexOf(d);
-      ${ast.getObjectGetter()}.get(valIdx).${ast.getUnsetter()}(d_copy);
+      int valIdx = ${ast.getObjectName()}.${ast.getGetter()}().indexOf(d_copy);
+      if (valIdx < 0) {
+        continue;
+      }
+      ${ast.getObjectName()}.${ast.getUnsetter()}(d_copy);
 
-      this.modelAccessor.notifyListModification(${ast.getObjectGetter()}.get(valIdx), "${ast.getAttributeName()}", ${ast.getObjectGetter()}.get(valIdx).${ast.getGetter()}().indexOf(d_copy), ModificationOp.UNSET, d_copy, null);
-      this.modelAccessor.notifyNodeDetach(d_copy, ${ast.getObjectGetter()}.get(valIdx));
+      this.modelAccessor.notifyListModification(${ast.getObjectName()}, "${ast.getAttributeName()}", valIdx, ModificationOp.UNSET, d_copy, null);
+      this.modelAccessor.notifyNodeDetach(d_copy, ${ast.getObjectName()});
     }
   }
 
@@ -90,13 +100,17 @@
   // a value is given -> undo change
   for (${ast.getType()} d : ${ast.getValueGetter()}) {
     ${ast.getObjectType()} ${ast.getObjectName()} = ${ast.getObjectGetter()}.get(${ast.getValueGetter()}.indexOf(d));
+    this.modelAccessor.notifyNodeDetach(d, ${ast.getObjectName()});
     if (m.${ast.getObjectName()}_${ast.getValue()}_before.containsKey(${ast.getObjectName()})) {
       ${ast.getObjectName()}.${ast.getSetter()}(m.${ast.getObjectName()}_${ast.getValue()}_before.get(${ast.getObjectName()}));
+      // the restored value was removed from the indices at the end of the replacement
+      notifyCreationIfUnknown(${ast.getObjectName()}.${ast.getGetter()}());
+      this.modelAccessor.notifyModification(${ast.getObjectName()}, "${ast.getAttributeName()}", ModificationOp.REPLACE, d, ${ast.getObjectName()}.${ast.getGetter()}());
+      this.modelAccessor.notifyNodeAttach(${ast.getObjectName()}.${ast.getGetter()}(), ${ast.getObjectName()});
     } else {
       ${ast.getObjectName()}.${ast.getSetter()}Absent();
+      this.modelAccessor.notifyModification(${ast.getObjectName()}, "${ast.getAttributeName()}", ModificationOp.UNSET, d, null);
     }
-    this.modelAccessor.notifyModification(${ast.getObjectName()}, "${ast.getAttributeName()}", ModificationOp.REPLACE, d, m.${ast.getObjectName()}_${ast.getValue()}_before.get(${ast.getObjectName()}));
-    this.modelAccessor.notifyNodeDetach(d, ${ast.getObjectName()});
   }
 <#elseif !ast.attributeIterated && ast.copy>
   // single attribute (not in a list)
@@ -104,18 +118,22 @@
   for (${ast.getType()} d : ${ast.getValueGetter()}) {
   ${ast.getObjectType()} ${ast.getObjectName()} = ${ast.getObjectGetter()}.get(${ast.getValueGetter()}.indexOf(d));
     if (m.${ast.getObjectName()}_${ast.getValue()}_before.containsKey(${ast.getObjectName()})) {
-      this.modelAccessor.notifyNodeDetach(${ast.getObjectName()}.${ast.getGetter()}(), ${ast.getObjectName()});
-      this.modelAccessor.notifyModification(${ast.getObjectName()}, "${ast.getAttributeName()}", ModificationOp.REPLACE, ${ast.getObjectName()}.${ast.getGetter()}(), m.${ast.getObjectName()}_${ast.getValue()}_before.get(${ast.getObjectName()}));
+      var d_copy = ${ast.getObjectName()}.${ast.getGetter()}();
+      this.modelAccessor.notifyNodeDetach(d_copy, ${ast.getObjectName()});
 
       ${ast.getObjectName()}.${ast.getSetter()}(m.${ast.getObjectName()}_${ast.getValue()}_before.get(${ast.getObjectName()}));
 
+      // the restored value was removed from the indices at the end of the replacement
+      notifyCreationIfUnknown(${ast.getObjectName()}.${ast.getGetter()}());
+      this.modelAccessor.notifyModification(${ast.getObjectName()}, "${ast.getAttributeName()}", ModificationOp.REPLACE, d_copy, ${ast.getObjectName()}.${ast.getGetter()}());
       this.modelAccessor.notifyNodeAttach(${ast.getObjectName()}.${ast.getGetter()}(), ${ast.getObjectName()});
     } else {
       if(${ast.getObjectName()}.${ast.getGetIsPresent()}) {
-        this.modelAccessor.notifyModification(${ast.getObjectName()}, "${ast.getAttributeName()}", ModificationOp.UNSET, ${ast.getObjectName()}.${ast.getGetter()}(), null);
-        this.modelAccessor.notifyNodeDetach(${ast.getObjectName()}.${ast.getGetter()}(), ${ast.getObjectName()});
+        var d_copy = ${ast.getObjectName()}.${ast.getGetter()}();
+        this.modelAccessor.notifyNodeDetach(d_copy, ${ast.getObjectName()});
+        ${ast.getObjectName()}.${ast.getSetter()}Absent();
+        this.modelAccessor.notifyModification(${ast.getObjectName()}, "${ast.getAttributeName()}", ModificationOp.UNSET, d_copy, null);
       }
-      ${ast.getObjectName()}.${ast.getSetter()}Absent();
     }
   }
 </#if>

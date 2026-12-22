@@ -106,9 +106,14 @@
     <#if ast.attributeOptional>if (${ast.getObjectName()}.${ast.getGetIsPresent()}) {</#if>
       m.${ast.getObjectName()}_${ast.getValue()}_before.put(${ast.getObjectName()}, ${ast.getObjectName()}.${ast.getGetter()}());
     <#if ast.attributeOptional>}</#if>
+    // the replaced value is removed from the model (detached before the new value is attached)
+    ASTNode replacedValue = m.${ast.getObjectName()}_${ast.getValue()}_before.get(${ast.getObjectName()});
+    if (replacedValue != null && replacedValue != d) {
+      this.modelAccessor.notifyNodeDetach(replacedValue, ${ast.getObjectName()});
+    }
     ${ast.getObjectName()}.${ast.getSetter()}(d);
 
-    this.modelAccessor.notifyModification(${ast.getObjectName()}, "${ast.getAttributeName()}", ModificationOp.REPLACE, m.${ast.getObjectName()}_${ast.getValue()}_before.get(${ast.getObjectName()}), d);
+    this.modelAccessor.notifyModification(${ast.getObjectName()}, "${ast.getAttributeName()}", replacedValue == null ? ModificationOp.SET : ModificationOp.REPLACE, replacedValue, d);
     this.modelAccessor.notifyNodeAttach(d, ${ast.getObjectName()});
   }
 <#elseif !ast.attributeIterated && ast.copy>
@@ -120,11 +125,16 @@
       m.${ast.getObjectName()}_${ast.getValue()}_before.put(${ast.getObjectName()}, ${ast.getObjectName()}.${ast.getGetter()}());
     <#if ast.attributeOptional>}</#if>
 
+    // the replaced value is removed from the model (detached before the copy is attached)
+    ASTNode replacedValue = m.${ast.getObjectName()}_${ast.getValue()}_before.get(${ast.getObjectName()});
+    if (replacedValue != null) {
+      this.modelAccessor.notifyNodeDetach(replacedValue, ${ast.getObjectName()});
+    }
     ${ast.getType()} d_copy = d.deepClone();
     ${ast.getObjectName()}.${ast.getSetter()}(d_copy);
 
     notifyDeepClone(d_copy);
-    this.modelAccessor.notifyModification(${ast.getObjectName()}, "${ast.getAttributeName()}", ModificationOp.REPLACE, m.${ast.getObjectName()}_${ast.getValue()}_before.get(${ast.getObjectName()}), d_copy);
+    this.modelAccessor.notifyModification(${ast.getObjectName()}, "${ast.getAttributeName()}", replacedValue == null ? ModificationOp.SET : ModificationOp.REPLACE, replacedValue, d_copy);
     this.modelAccessor.notifyNodeAttach(d_copy, ${ast.getObjectName()});
   }
 </#if>

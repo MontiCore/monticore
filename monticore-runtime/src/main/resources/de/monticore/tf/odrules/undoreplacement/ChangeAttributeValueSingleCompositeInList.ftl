@@ -48,11 +48,14 @@ ${signature("ruleClassName")}
     // single attribute (no list)
     // undo change
     if (m.${ast.getObjectName()}_${ast.getValue()}_before != null) {
-      this.modelAccessor.notifyNodeDetach(${ast.getObjectGetter()}.${ast.getGetter()}(), ${ast.getObjectGetter()});
-      this.modelAccessor.notifyModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", ModificationOp.REPLACE, ${ast.getObjectGetter()}.${ast.getGetter()}(), m.${ast.getObjectName()}_${ast.getValue()}_before);
+      ${ast.getValueType()} currentValue = ${ast.getObjectGetter()}.${ast.getGetter()}();
+      this.modelAccessor.notifyNodeDetach(currentValue, ${ast.getObjectGetter()});
 
       ${ast.getObjectGetter()}.${ast.getSetter()}(m.${ast.getObjectName()}_${ast.getValue()}_before);
 
+      // the restored value was removed from the indices at the end of the replacement
+      notifyCreationIfUnknown(m.${ast.getObjectName()}_${ast.getValue()}_before);
+      this.modelAccessor.notifyModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", ModificationOp.REPLACE, currentValue, m.${ast.getObjectName()}_${ast.getValue()}_before);
       this.modelAccessor.notifyNodeAttach(${ast.getObjectGetter()}.${ast.getGetter()}(), ${ast.getObjectGetter()});
     }
     <#if ast.attributeOptional>
@@ -67,11 +70,14 @@ ${signature("ruleClassName")}
     // single attribute (no list)
     // undo copy
     if (m.${ast.getObjectName()}_${ast.getValue()}_before != null) {
-      this.modelAccessor.notifyNodeDetach(${ast.getObjectGetter()}.${ast.getGetter()}(), ${ast.getObjectGetter()});
-      this.modelAccessor.notifyModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", ModificationOp.REPLACE, ${ast.getObjectGetter()}.${ast.getGetter()}(), m.${ast.getObjectName()}_${ast.getValue()}_before);
+      ${ast.getValueType()} currentValue = ${ast.getObjectGetter()}.${ast.getGetter()}();
+      this.modelAccessor.notifyNodeDetach(currentValue, ${ast.getObjectGetter()});
 
       ${ast.getObjectGetter()}.${ast.getSetter()}(m.${ast.getObjectName()}_${ast.getValue()}_before);
 
+      // the restored value was removed from the indices at the end of the replacement
+      notifyCreationIfUnknown(m.${ast.getObjectName()}_${ast.getValue()}_before);
+      this.modelAccessor.notifyModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", ModificationOp.REPLACE, currentValue, m.${ast.getObjectName()}_${ast.getValue()}_before);
       this.modelAccessor.notifyNodeAttach(${ast.getObjectGetter()}.${ast.getGetter()}(), ${ast.getObjectGetter()});
     }
     <#if ast.attributeOptional>

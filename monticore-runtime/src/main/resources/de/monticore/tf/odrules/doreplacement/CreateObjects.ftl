@@ -23,6 +23,22 @@ List<Runnable> movedNodeNotifications = new ArrayList<>();
     <#assign containsMovedNodes = true>
   </#if>
 </#list>
+<#-- An object, which is only used as template for copies, is never part of the model. Thus, it is not
+     notified (otherwise, it would remain in the indices, as it is never attached and detached).
+     Besides explicit copies, the copy of a value outside a list into each object of a list is
+     always a copy (s. ChangeAttributeValueList). -->
+<#assign usages = 0>
+<#assign copies = 0>
+<#list ast.getReplacement().getChangesList() as change>
+  <#if change.isPresentValue() && change.getValue() == create.getName()>
+    <#assign usages = usages + 1>
+    <#if change.isCopy() || (change.isComposite() && change.isObjectWithinList() && change.isAttributeIterated()
+        && !change.isValueWithinList() && !hierarchyHelper.isCreatedObject(ast.getReplacement(), change.getObjectName()))>
+      <#assign copies = copies + 1>
+    </#if>
+  </#if>
+</#list>
+<#assign isOnlyCopied = usages gt 0 && usages == copies>
 
   <#if !isWithinList>
   if (!is_${create.getName()}_fix) {
@@ -117,8 +133,13 @@ List<Runnable> movedNodeNotifications = new ArrayList<>();
         </#if>
       </#list>
       m.${create.getName()} = <#if isWithinOpt>Optional.of(</#if>builder.build()<#if isWithinOpt>)</#if>;
+      <#if isOnlyCopied>
+      // ${create.getName()} is only a template for copies and is not part of the model
+      <#else>
       this.modelAccessor.notifyNodeCreation(m.${create.getName()}<#if isWithinOpt>.get()</#if>);
-      <#if containsMovedNodes>
+      </#if>
+      <#if isOnlyCopied>
+      <#elseif containsMovedNodes>
       movedNodeNotifications.add(() -> delayedAttachmentNotifications.forEach(n -> n.accept(m.${create.getName()}<#if isWithinOpt>.get()</#if>)));
       <#else>
       delayedAttachmentNotifications.forEach(n -> n.accept(m.${create.getName()}<#if isWithinOpt>.get()</#if>));
