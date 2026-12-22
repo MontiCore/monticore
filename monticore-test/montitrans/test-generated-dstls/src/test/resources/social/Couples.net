@@ -1,0 +1,10 @@
+social network Couples {
+    user A B {
+        entry couplePicture.jpg ;
+    }
+
+    user A B {
+        entry couplePicture.jpg ;
+        entry InRelationship ;
+    }
+}

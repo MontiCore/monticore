@@ -1,7 +1,6 @@
 /* (c) https://github.com/MontiCore/monticore */
 package mc.testcases.grammartransformation;
 
-
 import de.monticore.runtime.junit.TestWithMCLanguage;
 import mc.testcases.tr.genericdsltr.GenericDSLTRMill;
 import mc.testcases.tr.genericdsltr._ast.ASTNewClassProd;

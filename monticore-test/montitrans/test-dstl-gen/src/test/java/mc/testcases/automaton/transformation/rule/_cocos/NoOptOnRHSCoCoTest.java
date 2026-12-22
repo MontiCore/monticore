@@ -3,8 +3,9 @@ package mc.testcases.automaton.transformation.rule._cocos;
 
 import de.monticore.runtime.junit.MCAssertions;
 import de.monticore.runtime.junit.TestWithMCLanguage;
+import de.se_rwth.commons.logging.Log;
 import mc.testcases.automaton.tr.automatontr.AutomatonTRMill;
-import mc.testcases.automaton.tr.automatontr._ast.*;
+import mc.testcases.automaton.tr.automatontr._ast.ASTAutomatonTFRule;
 import mc.testcases.automaton.tr.automatontr._cocos.AutomatonTRCoCoChecker;
 import mc.testcases.automaton.tr.automatontr._cocos.NoOptOnRHSCoCo;
 import mc.testcases.automaton.tr.automatontr._parser.AutomatonTRParser;
@@ -49,7 +50,10 @@ public class NoOptOnRHSCoCoTest {
     noOptOnRHSCoCo.addTo(cocoChecker);
     cocoChecker.checkAll(ast.get());
 
-    MCAssertions.assertHasFindingsStartingWith("0xF0C20x08188");
-    MCAssertions.assertHasFindingsStartingWith("0xF0C20x37578");
+    // should result in four errors
+    Log.getFindings().remove(MCAssertions.assertHasFindingStartingWith("0xF0C20x37578"));
+    Log.getFindings().remove(MCAssertions.assertHasFindingStartingWith("0xF0C20x08188"));
+    Log.getFindings().remove(MCAssertions.assertHasFindingStartingWith("0xF0C20x37578"));
+    Log.getFindings().remove(MCAssertions.assertHasFindingStartingWith("0xF0C20x08188"));
   }
 }

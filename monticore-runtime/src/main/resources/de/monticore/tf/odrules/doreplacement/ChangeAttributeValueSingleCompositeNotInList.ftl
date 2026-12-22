@@ -3,18 +3,15 @@ ${signature("ruleClassName")}
 
 
 // composition points on an object not in a list
-Reporting.reportTransformationObjectChange("${ruleClassName}",${ast.getObjectGetter()}, "${ast.getAttributeName()}");
-
 <#if ast.attributeIterated && !ast.isPresentValue()>
     // attribute is a list
     // no value is given -> deletion
     <#if ast.isOldValueWithinOpt()>if(m.${ast.getOldValue()}.isPresent()) {</#if>
-
-    if (${ast.getOldValueGetter()} != null) {
-      Reporting.reportTransformationOldValue("${ruleClassName}",${ast.getOldValueGetter()});
-    }
     m.${ast.getObjectName()}_${ast.getOldValue()}_before_pos = ${ast.getObjectGetter()}.${ast.getGetter()}().indexOf(${ast.getOldValueGetter()});
     ${ast.getObjectGetter()}.${ast.getUnsetter()}(${ast.getOldValueGetter()});
+
+    this.modelAccessor.notifyListModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", m.${ast.getObjectName()}_${ast.getOldValue()}_before_pos, ModificationOp.UNSET, ${ast.getOldValueGetter()}, null);
+    this.modelAccessor.notifyNodeDetach(${ast.getOldValueGetter()}, ${ast.getObjectGetter()});
 
     <#if ast.isOldValueWithinOpt()>}</#if>
 
@@ -28,6 +25,9 @@ Reporting.reportTransformationObjectChange("${ruleClassName}",${ast.getObjectGet
         <#if ast.isPresentInsertPosition()>pos,</#if>
         ${ast.getValueGetter()}
     );
+
+    this.modelAccessor.notifyListModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", <#if ast.isPresentInsertPosition()>pos<#else>${ast.getObjectGetter()}.${ast.getGetter()}().size() - 1</#if>, ModificationOp.SET, null, ${ast.getValueGetter()});
+    this.modelAccessor.notifyNodeAttach(${ast.getValueGetter()}, ${ast.getObjectGetter()});
 
     <#if ast.isValueWithinOpt()>}</#if>
 
@@ -49,6 +49,10 @@ Reporting.reportTransformationObjectChange("${ruleClassName}",${ast.getObjectGet
         d
     );
 
+    notifyDeepClone(d);
+    this.modelAccessor.notifyListModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", <#if ast.isPresentInsertPosition()>pos<#else>${ast.getObjectGetter()}.${ast.getGetter()}().size() - 1</#if>, ModificationOp.SET, null, d);
+    this.modelAccessor.notifyNodeAttach(d, ${ast.getObjectGetter()});
+
     <#if ast.isValueWithinOpt()>}</#if>
 
 <#elseif !ast.attributeIterated && !ast.isPresentValue()>
@@ -59,10 +63,16 @@ Reporting.reportTransformationObjectChange("${ruleClassName}",${ast.getObjectGet
     // deletion of a list or single object
     // setting null here results in an Optional.empty()
     <#if ast.isAttributeOptional()>
-        m.${ast.getObjectName()}_${ast.getOldValue()}_before = ${ast.getObjectGetter()}.${ast.getGetter()}();
+        <#assign before = "m.${ast.getObjectName()}_${ast.getOldValue()}_before">
+        ${before} = <#if ast.isPresentGetIsPresent()>${ast.getObjectGetter()}.${ast.getGetIsPresent()} ? ${ast.getObjectGetter()}.${ast.getGetter()}() : null<#else>${ast.getObjectGetter()}.${ast.getGetter()}()</#if>;
         ${ast.getObjectGetter()}.${ast.getSetter()}(null);
-    </#if>
 
+        // as for lists: the modification precedes the detachment
+        this.modelAccessor.notifyModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", ModificationOp.UNSET, ${before}, null);
+        if (${before} != null) {
+            this.modelAccessor.notifyNodeDetach(${before}, ${ast.getObjectGetter()});
+        }
+    </#if>
     <#if ast.isOldValueWithinOpt()>}</#if>
 
 <#elseif !ast.attributeIterated && ast.isPresentValue()>
@@ -70,18 +80,39 @@ Reporting.reportTransformationObjectChange("${ruleClassName}",${ast.getObjectGet
     // a different value was given, thus, change the object
     <#if ast.isValueWithinOpt()>if (m.${ast.getValue()}.isPresent()) {</#if>
 
+    <#assign before = "m.${ast.getObjectName()}_${ast.getValue()}_before">
+    // remember the old value (null, if there is none) to restore it when undoing the replacement
     <#if ast.isAttributeOptional()>
-    if(${ast.getObjectGetter()}.${ast.getGetIsPresent()}){
+    ${before} = ${ast.getObjectGetter()}.${ast.getGetIsPresent()} ? ${ast.getObjectGetter()}.${ast.getGetter()}() : null;
+    <#else>
+    ${before} = ${ast.getObjectGetter()}.${ast.getGetter()}();
     </#if>
 
-    m.${ast.getObjectName()}_${ast.getValue()}_before = ${ast.getObjectGetter()}.${ast.getGetter()}();
-    if(${ast.getObjectGetter()}.${ast.getGetter()}() != null) {
-      Reporting.reportTransformationOldValue("${ruleClassName}",${ast.getObjectGetter()}.${ast.getGetter()}());
+    <#-- an absent optional value is set, an existing one is replaced -->
+    <#assign modificationOp = "${before} == null ? ModificationOp.SET : ModificationOp.REPLACE">
+    <#if ast.copy>
+    {
+      <#-- own block, so the clones of several changes do not clash -->
+      ${ast.getValueType()} clonedValue = ${ast.getValueGetter()}.deepClone();
+      ${ast.getObjectGetter()}.${ast.getSetter()}(clonedValue);
+
+      notifyDeepClone(clonedValue);
+      this.modelAccessor.notifyModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", ${modificationOp}, ${before}, clonedValue);
+      // as for lists: the replaced value is detached after the modification (and before the copy is attached)
+      if (${before} != null) {
+        this.modelAccessor.notifyNodeDetach(${before}, ${ast.getObjectGetter()});
+      }
+      this.modelAccessor.notifyNodeAttach(clonedValue, ${ast.getObjectGetter()});
     }
-
-    <#if ast.isAttributeOptional()>}</#if>
-
-    ${ast.getObjectGetter()}.${ast.getSetter()}(${ast.getValueGetter()}<#if ast.copy>.deepClone()</#if>);
+    <#else>
+    ${ast.getObjectGetter()}.${ast.getSetter()}(${ast.getValueGetter()});
+    this.modelAccessor.notifyModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", ${modificationOp}, ${before}, ${ast.getValueGetter()});
+    // as for lists: the replaced value is detached after the modification (and before the new value is attached)
+    if (${before} != null && ${before} != ${ast.getValueGetter()}) {
+      this.modelAccessor.notifyNodeDetach(${before}, ${ast.getObjectGetter()});
+    }
+    this.modelAccessor.notifyNodeAttach(${ast.getValueGetter()}, ${ast.getObjectGetter()});
+    </#if>
 
     <#if ast.isValueWithinOpt()>}</#if>
 

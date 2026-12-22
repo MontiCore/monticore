@@ -16,13 +16,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @TestWithMCLanguage(AutomatonTRMill.class)
 public class AutomatonTransformationRuleState_PatternMCConcreteParserTest {
-
+  
   @ParameterizedTest
-  @ValueSource(strings = { "state s1 { State $BAR }", "state s1 { c -y> d; }",
-      "state s1 { [[ c -y> d; :- ]] }" })
-  public void parseStatePattern(String input) throws IOException {
+  @ValueSource(strings = {
+      "state s1 { State $BAR }",
+      "state s1 { c -y> d; }",
+      "state s1 { [[ c -y> d; :- ]] }"
+  })
+  public void testStatePattern(String input) throws IOException {
     AutomatonTRParser parser = AutomatonTRMill.parser();
-
+    
     Optional<ASTState_Pat> ast = parser.parse_StringState_Pat(input);
     assertFalse(parser.hasErrors());
     assertTrue(ast.isPresent());
