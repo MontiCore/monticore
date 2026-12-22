@@ -1,7 +1,6 @@
 // (c) https://github.com/MontiCore/monticore
 pluginManagement {
   repositories {
-    mavenCentral()
     if(("true").equals(getProperty('useLocalRepo'))){
       mavenLocal()
     }
@@ -10,7 +9,7 @@ pluginManagement {
       credentials.password = mavenPassword
       url = repo
     }
-  
+    mavenCentral()
     gradlePluginPortal()
   }
 }
