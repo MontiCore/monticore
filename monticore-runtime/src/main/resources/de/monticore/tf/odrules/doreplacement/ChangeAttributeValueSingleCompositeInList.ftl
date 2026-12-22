@@ -61,13 +61,13 @@ ${signature("ruleClassName")}
     for (${ast.getType()} d : ${ast.getValueGetter()}) {
       // remember the old value (null, if there is none) to restore it when undoing the replacement
       m.${ast.getObjectName()}_${ast.getValue()}_before = <#if ast.attributeOptional>${ast.getObjectGetter()}.${ast.getGetIsPresent()} ? ${ast.getObjectGetter()}.${ast.getGetter()}() : null<#else>${ast.getObjectGetter()}.${ast.getGetter()}()</#if>;
-      // the replaced value is removed from the model (detached before the new value is attached)
-      if (m.${ast.getObjectName()}_${ast.getValue()}_before != null && m.${ast.getObjectName()}_${ast.getValue()}_before != d) {
-        this.modelAccessor.notifyNodeDetach(m.${ast.getObjectName()}_${ast.getValue()}_before, ${ast.getObjectGetter()});
-      }
       ${ast.getObjectGetter()}.${ast.getSetter()}(d);
 
       this.modelAccessor.notifyModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", m.${ast.getObjectName()}_${ast.getValue()}_before == null ? ModificationOp.SET : ModificationOp.REPLACE, m.${ast.getObjectName()}_${ast.getValue()}_before, d);
+      // as for lists: the replaced value is detached after the modification (and before the new value is attached)
+      if (m.${ast.getObjectName()}_${ast.getValue()}_before != null && m.${ast.getObjectName()}_${ast.getValue()}_before != d) {
+        this.modelAccessor.notifyNodeDetach(m.${ast.getObjectName()}_${ast.getValue()}_before, ${ast.getObjectGetter()});
+      }
       this.modelAccessor.notifyNodeAttach(d, ${ast.getObjectGetter()});
     }
 <#elseif !ast.attributeIterated && ast.copy>
@@ -77,15 +77,15 @@ ${signature("ruleClassName")}
     for (${ast.getType()} d : ${ast.getValueGetter()}) {
       // remember the old value (null, if there is none) to restore it when undoing the replacement
       m.${ast.getObjectName()}_${ast.getValue()}_before = <#if ast.attributeOptional>${ast.getObjectGetter()}.${ast.getGetIsPresent()} ? ${ast.getObjectGetter()}.${ast.getGetter()}() : null<#else>${ast.getObjectGetter()}.${ast.getGetter()}()</#if>;
-      // the replaced value is removed from the model (detached before the copy is attached)
-      if (m.${ast.getObjectName()}_${ast.getValue()}_before != null) {
-        this.modelAccessor.notifyNodeDetach(m.${ast.getObjectName()}_${ast.getValue()}_before, ${ast.getObjectGetter()});
-      }
       ${ast.getType()} d_copy = d.deepClone();
       ${ast.getObjectGetter()}.${ast.getSetter()}(d_copy);
 
       notifyDeepClone(d_copy);
       this.modelAccessor.notifyModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", m.${ast.getObjectName()}_${ast.getValue()}_before == null ? ModificationOp.SET : ModificationOp.REPLACE, m.${ast.getObjectName()}_${ast.getValue()}_before, d_copy);
+      // as for lists: the replaced value is detached after the modification (and before the copy is attached)
+      if (m.${ast.getObjectName()}_${ast.getValue()}_before != null) {
+        this.modelAccessor.notifyNodeDetach(m.${ast.getObjectName()}_${ast.getValue()}_before, ${ast.getObjectGetter()});
+      }
       this.modelAccessor.notifyNodeAttach(d_copy, ${ast.getObjectGetter()});
     }
 </#if>

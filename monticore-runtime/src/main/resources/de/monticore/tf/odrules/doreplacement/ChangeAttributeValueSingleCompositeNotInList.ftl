@@ -63,15 +63,15 @@ ${signature("ruleClassName")}
     // deletion of a list or single object
     // setting null here results in an Optional.empty()
     <#if ast.isAttributeOptional()>
-        <#if ast.isAttributeOptional() && ast.isPresentGetIsPresent()>
-        if (${ast.getObjectGetter()}.${ast.getGetIsPresent()}) {
-            this.modelAccessor.notifyNodeDetach(${ast.getObjectGetter()}.${ast.getGetter()}(), ${ast.getObjectGetter()});
-        }
-        </#if>
-        this.modelAccessor.notifyModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", ModificationOp.UNSET, ${ast.getObjectGetter()}.${ast.getGetter()}(), null);
-
-        m.${ast.getObjectName()}_${ast.getOldValue()}_before = ${ast.getObjectGetter()}.${ast.getGetter()}();
+        <#assign before = "m.${ast.getObjectName()}_${ast.getOldValue()}_before">
+        ${before} = <#if ast.isPresentGetIsPresent()>${ast.getObjectGetter()}.${ast.getGetIsPresent()} ? ${ast.getObjectGetter()}.${ast.getGetter()}() : null<#else>${ast.getObjectGetter()}.${ast.getGetter()}()</#if>;
         ${ast.getObjectGetter()}.${ast.getSetter()}(null);
+
+        // as for lists: the modification precedes the detachment
+        this.modelAccessor.notifyModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", ModificationOp.UNSET, ${before}, null);
+        if (${before} != null) {
+            this.modelAccessor.notifyNodeDetach(${before}, ${ast.getObjectGetter()});
+        }
     </#if>
     <#if ast.isOldValueWithinOpt()>}</#if>
 
@@ -88,10 +88,6 @@ ${signature("ruleClassName")}
     ${before} = ${ast.getObjectGetter()}.${ast.getGetter()}();
     </#if>
 
-    // the replaced value is removed from the model (detached before the new value is attached)
-    if (${before} != null && ${before} != ${ast.getValueGetter()}) {
-      this.modelAccessor.notifyNodeDetach(${before}, ${ast.getObjectGetter()});
-    }
     <#-- an absent optional value is set, an existing one is replaced -->
     <#assign modificationOp = "${before} == null ? ModificationOp.SET : ModificationOp.REPLACE">
     <#if ast.copy>
@@ -102,11 +98,19 @@ ${signature("ruleClassName")}
 
       notifyDeepClone(clonedValue);
       this.modelAccessor.notifyModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", ${modificationOp}, ${before}, clonedValue);
+      // as for lists: the replaced value is detached after the modification (and before the copy is attached)
+      if (${before} != null) {
+        this.modelAccessor.notifyNodeDetach(${before}, ${ast.getObjectGetter()});
+      }
       this.modelAccessor.notifyNodeAttach(clonedValue, ${ast.getObjectGetter()});
     }
     <#else>
     ${ast.getObjectGetter()}.${ast.getSetter()}(${ast.getValueGetter()});
     this.modelAccessor.notifyModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", ${modificationOp}, ${before}, ${ast.getValueGetter()});
+    // as for lists: the replaced value is detached after the modification (and before the new value is attached)
+    if (${before} != null && ${before} != ${ast.getValueGetter()}) {
+      this.modelAccessor.notifyNodeDetach(${before}, ${ast.getObjectGetter()});
+    }
     this.modelAccessor.notifyNodeAttach(${ast.getValueGetter()}, ${ast.getObjectGetter()});
     </#if>
 

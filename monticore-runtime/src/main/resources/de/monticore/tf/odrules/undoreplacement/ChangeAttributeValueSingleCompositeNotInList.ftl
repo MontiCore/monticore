@@ -69,23 +69,25 @@ ${signature("ruleClassName")}
     <#assign valueName = ast.getValueGetter()?remove_beginning("m.")?remove_ending(".get()")>
     ${ast.getValueType()} ${valueName}_${ast.getAttributeName()}_oldValue = (${ast.getValueType()}) ${ast.getObjectGetter()}.${ast.getGetter()}();
 
-    this.modelAccessor.notifyNodeDetach(${valueName}_${ast.getAttributeName()}_oldValue, ${ast.getObjectGetter()});
-
     ${ast.getObjectGetter()}.${ast.getSetter()}(m.${ast.getObjectName()}_${ast.getValue()}_before);
 
+    <#-- as for lists: modification, detachment of the removed value, attachment of the restored value -->
     <#if ast.isAttributeOptional()>
         if(${ast.getObjectGetter()}.${ast.getGetIsPresent()}){
           // the restored value was removed from the indices at the end of the replacement
           notifyCreationIfUnknown(m.${ast.getObjectName()}_${ast.getValue()}_before);
           this.modelAccessor.notifyModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", ModificationOp.REPLACE, ${valueName}_${ast.getAttributeName()}_oldValue, ${ast.getObjectGetter()}.${ast.getGetter()}());
+          this.modelAccessor.notifyNodeDetach(${valueName}_${ast.getAttributeName()}_oldValue, ${ast.getObjectGetter()});
           this.modelAccessor.notifyNodeAttach(m.${ast.getObjectName()}_${ast.getValue()}_before, ${ast.getObjectGetter()});
         } else {
           this.modelAccessor.notifyModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", ModificationOp.UNSET, ${valueName}_${ast.getAttributeName()}_oldValue, null);
+          this.modelAccessor.notifyNodeDetach(${valueName}_${ast.getAttributeName()}_oldValue, ${ast.getObjectGetter()});
         }
     <#else>
         // the restored value was removed from the indices at the end of the replacement
         notifyCreationIfUnknown(m.${ast.getObjectName()}_${ast.getValue()}_before);
         this.modelAccessor.notifyModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", ModificationOp.REPLACE, ${valueName}_${ast.getAttributeName()}_oldValue, ${ast.getObjectGetter()}.${ast.getGetter()}());
+        this.modelAccessor.notifyNodeDetach(${valueName}_${ast.getAttributeName()}_oldValue, ${ast.getObjectGetter()});
         this.modelAccessor.notifyNodeAttach(m.${ast.getObjectName()}_${ast.getValue()}_before, ${ast.getObjectGetter()});
     </#if>
     <#if ast.isValueWithinOpt()>}</#if>

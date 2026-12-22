@@ -28,6 +28,11 @@ public class IndexConsistency implements IIncrementalListener {
 
   protected final List<String> errors = new ArrayList<>();
 
+  /** Children, which were removed from their parent by a modification, but are not detached yet */
+  protected final Set<Removal> removals = new HashSet<>();
+
+  protected record Removal(ASTNode parent, ASTNode child) {}
+
   public IndexConsistency(ASTNode root, Supplier<ITraverser> traverser) {
     this.parents = computeParents(root, traverser);
   }
@@ -41,6 +46,10 @@ public class IndexConsistency implements IIncrementalListener {
 
   @Override
   public void onASTNodeDetach(@Nonnull ASTNode node, @Nonnull ASTNode parent) {
+    // as for lists, the modification removing the node precedes its detachment
+    if (!removals.remove(new Removal(parent, node))) {
+      errors.add("detach of " + name(node) + " from " + name(parent) + " without preceding modification");
+    }
     if (parents.get(node) != parent) {
       errors.add("detach of " + name(node) + " from " + name(parent) + ", but its parent is "
           + name(parents.get(node)));
@@ -52,6 +61,9 @@ public class IndexConsistency implements IIncrementalListener {
   @Override
   public void onASTNodeListModification(@Nonnull ASTNode node, String attributeName, int idx,
       ModificationOp modificationType, @Nullable Object oldValue, @Nullable Object newValue) {
+    if (oldValue instanceof ASTNode old) {
+      removals.add(new Removal(node, old));
+    }
     if (idx < 0) {
       errors.add(modificationType + " of " + attributeName + " in " + name(node) + " with index " + idx);
     } else if (modificationType == ModificationOp.SET) {
@@ -65,6 +77,9 @@ public class IndexConsistency implements IIncrementalListener {
   @Override
   public void onASTNodeModification(@Nonnull ASTNode node, @Nonnull String attributeName,
       ModificationOp modificationType, @Nullable Object oldValue, @Nullable Object newValue) {
+    if (oldValue instanceof ASTNode old) {
+      removals.add(new Removal(node, old));
+    }
     if (modificationType == ModificationOp.REPLACE && oldValue == null) {
       errors.add("REPLACE of " + attributeName + " in " + name(node) + " without old value");
     } else if (modificationType == ModificationOp.SET && oldValue != null) {

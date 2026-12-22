@@ -49,21 +49,21 @@ ${signature("ruleClassName")}
     // undo change
     if (m.${ast.getObjectName()}_${ast.getValue()}_before != null) {
       ${ast.getValueType()} currentValue = ${ast.getObjectGetter()}.${ast.getGetter()}();
-      this.modelAccessor.notifyNodeDetach(currentValue, ${ast.getObjectGetter()});
-
       ${ast.getObjectGetter()}.${ast.getSetter()}(m.${ast.getObjectName()}_${ast.getValue()}_before);
 
       // the restored value was removed from the indices at the end of the replacement
       notifyCreationIfUnknown(m.${ast.getObjectName()}_${ast.getValue()}_before);
+      // as for lists: modification, detachment of the removed value, attachment of the restored value
       this.modelAccessor.notifyModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", ModificationOp.REPLACE, currentValue, m.${ast.getObjectName()}_${ast.getValue()}_before);
+      this.modelAccessor.notifyNodeDetach(currentValue, ${ast.getObjectGetter()});
       this.modelAccessor.notifyNodeAttach(${ast.getObjectGetter()}.${ast.getGetter()}(), ${ast.getObjectGetter()});
     }
     <#if ast.attributeOptional>
     else {
       ${ast.getValueType()} oldValue = ${ast.getObjectGetter()}.${ast.getGetter()}();
       ${ast.getObjectGetter()}.${ast.getSetter()}Absent();
-      this.modelAccessor.notifyNodeDetach(oldValue, ${ast.getObjectGetter()});
       this.modelAccessor.notifyModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", ModificationOp.UNSET, oldValue, null);
+      this.modelAccessor.notifyNodeDetach(oldValue, ${ast.getObjectGetter()});
     }
     </#if>
 <#elseif !ast.attributeIterated && ast.copy>
@@ -71,21 +71,21 @@ ${signature("ruleClassName")}
     // undo copy
     if (m.${ast.getObjectName()}_${ast.getValue()}_before != null) {
       ${ast.getValueType()} currentValue = ${ast.getObjectGetter()}.${ast.getGetter()}();
-      this.modelAccessor.notifyNodeDetach(currentValue, ${ast.getObjectGetter()});
-
       ${ast.getObjectGetter()}.${ast.getSetter()}(m.${ast.getObjectName()}_${ast.getValue()}_before);
 
       // the restored value was removed from the indices at the end of the replacement
       notifyCreationIfUnknown(m.${ast.getObjectName()}_${ast.getValue()}_before);
+      // as for lists: modification, detachment of the removed value, attachment of the restored value
       this.modelAccessor.notifyModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", ModificationOp.REPLACE, currentValue, m.${ast.getObjectName()}_${ast.getValue()}_before);
+      this.modelAccessor.notifyNodeDetach(currentValue, ${ast.getObjectGetter()});
       this.modelAccessor.notifyNodeAttach(${ast.getObjectGetter()}.${ast.getGetter()}(), ${ast.getObjectGetter()});
     }
     <#if ast.attributeOptional>
     else {
       ${ast.getValueType()} oldValue = ${ast.getObjectGetter()}.${ast.getGetter()}();
       ${ast.getObjectGetter()}.${ast.getSetter()}Absent();
-      this.modelAccessor.notifyNodeDetach(oldValue, ${ast.getObjectGetter()});
       this.modelAccessor.notifyModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", ModificationOp.UNSET, oldValue, null);
+      this.modelAccessor.notifyNodeDetach(oldValue, ${ast.getObjectGetter()});
     }
     </#if>
 </#if>

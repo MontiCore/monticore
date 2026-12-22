@@ -164,6 +164,7 @@ public class IndexIncrementalUpdateTest {
     assertEquals(2, ma.getCandidateIndex().getCandidateNodes(ASTEqualityExpression.class).size());
     assertEquals(2, ma.getCandidateIndex().getCandidateNodes(ASTDoAction.class).size());
     assertEquals(3, ma.getCandidateIndex().getCandidateNodes(ASTTransition.class).size());
+    assertDetachesFollowRemovals(testListener);
   }
 
   @Test
@@ -637,6 +638,7 @@ public class IndexIncrementalUpdateTest {
     assertEquals(1, additions.size());
     assertEquals(0, additions.get(0).idx());
     assertSame(removed, additions.get(0).newValue());
+    assertDetachesFollowRemovals(testListener);
   }
 
   /** Undoing the move of a single state into a created state */
@@ -746,6 +748,7 @@ public class IndexIncrementalUpdateTest {
     trafo.undoReplacement();
     assertEquals(nodesBefore, Set.copyOf(ma.getCandidateIndex().getAllNodes()));
     assertIndicesUpToDate(ma, sc.get());
+    assertDetachesFollowRemovals(testListener);
   }
 
   /** Copies of several nodes, which are added to the same list of a created object */
@@ -781,6 +784,7 @@ public class IndexIncrementalUpdateTest {
     trafo.undoReplacement();
     assertEquals(nodesBefore, Set.copyOf(ma.getCandidateIndex().getAllNodes()));
     assertIndicesUpToDate(ma, sc.get());
+    assertDetachesFollowRemovals(testListener);
   }
 
   /** An optional node, which is present, is moved into a created object */
@@ -818,6 +822,7 @@ public class IndexIncrementalUpdateTest {
     assertSame(entry, oldParent.getEntryAction());
     assertEquals(nodesBefore, Set.copyOf(ma.getCandidateIndex().getAllNodes()));
     assertIndicesUpToDate(ma, sc.get());
+    assertDetachesFollowRemovals(testListener);
   }
 
   /** An optional node, which is absent, is "moved" into a created object */
@@ -878,6 +883,7 @@ public class IndexIncrementalUpdateTest {
     assertSame(oldEntry, red.getEntryAction());
     assertEquals(nodesBefore, Set.copyOf(ma.getCandidateIndex().getAllNodes()));
     assertIndicesUpToDate(ma, sc.get());
+    assertDetachesFollowRemovals(testListener);
   }
 
   /** Setting an absent optional single value is a SET (and not a REPLACE) modification */
@@ -910,6 +916,7 @@ public class IndexIncrementalUpdateTest {
     assertFalse(state.isPresentEntryAction());
     assertEquals(nodesBefore, Set.copyOf(ma.getCandidateIndex().getAllNodes()));
     assertIndicesUpToDate(ma, sc.get());
+    assertDetachesFollowRemovals(testListener);
   }
 
   /** A copy is set as absent single value of an existing object */
@@ -971,6 +978,7 @@ public class IndexIncrementalUpdateTest {
     }
     assertEquals(nodesBefore, Set.copyOf(ma.getCandidateIndex().getAllNodes()));
     assertIndicesUpToDate(ma, sc.get());
+    assertDetachesFollowRemovals(testListener);
   }
 
   /** The (possibly nested) state with the given name */
@@ -1042,6 +1050,32 @@ public class IndexIncrementalUpdateTest {
     }
   }
 
+  /**
+   * Checks that a node is only detached after the modification, which removed it from its parent
+   * (as for lists: the modification precedes the detachment)
+   */
+  protected void assertDetachesFollowRemovals(IncrementalTestListener testListener) {
+    List<IncrementalTestListener.NotificationRecord> calls = testListener.getNotifications();
+    for (int i = 0; i < calls.size(); i++) {
+      if (calls.get(i) instanceof IncrementalTestListener.ASTNodeDetachCall d) {
+        boolean removed = false;
+        for (int j = i - 1; j >= 0 && !removed; j--) {
+          IncrementalTestListener.NotificationRecord c = calls.get(j);
+          if (c instanceof IncrementalTestListener.ASTNodeAttachCall a
+              && a.node() == d.node() && a.parent() == d.parent()) {
+            break;
+          }
+          removed = c instanceof IncrementalTestListener.ASTNodeModificationCall m
+              && m.node() == d.parent() && m.oldValue() == d.node()
+              || c instanceof IncrementalTestListener.ASTNodeListModificationCall l
+              && l.node() == d.parent() && l.oldValue() == d.node();
+        }
+        assertTrue(removed, "detach of " + d.node().getClass().getSimpleName()
+            + " without preceding modification");
+      }
+    }
+  }
+
   /** Checks that the states were moved from the created object back to their old parent */
   protected void assertMovedBack(List<ASTState> movedStates, ASTState created,
       ASTStatechart oldParent, ModelAccessor ma, IncrementalTestListener testListener) {
@@ -1062,6 +1096,7 @@ public class IndexIncrementalUpdateTest {
     }
     assertTrue(testListener.getNotifications().stream()
         .noneMatch(IncrementalTestListener.ASTNodeCreationCall.class::isInstance));
+    assertDetachesFollowRemovals(testListener);
   }
 
   /** The list modifications adding an element to the given node */
@@ -1105,6 +1140,7 @@ public class IndexIncrementalUpdateTest {
       assertTrue(detach < addition, "detach has to precede addition of " + moved.getName());
       assertTrue(addition < attach, "addition has to precede attach of " + moved.getName());
     }
+    assertDetachesFollowRemovals(testListener);
   }
 
   /** The position of the list modification of the node with the given values, -1 if absent */

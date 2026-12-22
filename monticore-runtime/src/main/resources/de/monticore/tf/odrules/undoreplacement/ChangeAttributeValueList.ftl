@@ -100,16 +100,18 @@
   // a value is given -> undo change
   for (${ast.getType()} d : ${ast.getValueGetter()}) {
     ${ast.getObjectType()} ${ast.getObjectName()} = ${ast.getObjectGetter()}.get(${ast.getValueGetter()}.indexOf(d));
-    this.modelAccessor.notifyNodeDetach(d, ${ast.getObjectName()});
+    // as for lists: modification, detachment of the removed value, attachment of the restored value
     if (m.${ast.getObjectName()}_${ast.getValue()}_before.containsKey(${ast.getObjectName()})) {
       ${ast.getObjectName()}.${ast.getSetter()}(m.${ast.getObjectName()}_${ast.getValue()}_before.get(${ast.getObjectName()}));
       // the restored value was removed from the indices at the end of the replacement
       notifyCreationIfUnknown(${ast.getObjectName()}.${ast.getGetter()}());
       this.modelAccessor.notifyModification(${ast.getObjectName()}, "${ast.getAttributeName()}", ModificationOp.REPLACE, d, ${ast.getObjectName()}.${ast.getGetter()}());
+      this.modelAccessor.notifyNodeDetach(d, ${ast.getObjectName()});
       this.modelAccessor.notifyNodeAttach(${ast.getObjectName()}.${ast.getGetter()}(), ${ast.getObjectName()});
     } else {
       ${ast.getObjectName()}.${ast.getSetter()}Absent();
       this.modelAccessor.notifyModification(${ast.getObjectName()}, "${ast.getAttributeName()}", ModificationOp.UNSET, d, null);
+      this.modelAccessor.notifyNodeDetach(d, ${ast.getObjectName()});
     }
   }
 <#elseif !ast.attributeIterated && ast.copy>
@@ -119,20 +121,20 @@
   ${ast.getObjectType()} ${ast.getObjectName()} = ${ast.getObjectGetter()}.get(${ast.getValueGetter()}.indexOf(d));
     if (m.${ast.getObjectName()}_${ast.getValue()}_before.containsKey(${ast.getObjectName()})) {
       var d_copy = ${ast.getObjectName()}.${ast.getGetter()}();
-      this.modelAccessor.notifyNodeDetach(d_copy, ${ast.getObjectName()});
-
       ${ast.getObjectName()}.${ast.getSetter()}(m.${ast.getObjectName()}_${ast.getValue()}_before.get(${ast.getObjectName()}));
 
       // the restored value was removed from the indices at the end of the replacement
       notifyCreationIfUnknown(${ast.getObjectName()}.${ast.getGetter()}());
+      // as for lists: modification, detachment of the copy, attachment of the restored value
       this.modelAccessor.notifyModification(${ast.getObjectName()}, "${ast.getAttributeName()}", ModificationOp.REPLACE, d_copy, ${ast.getObjectName()}.${ast.getGetter()}());
+      this.modelAccessor.notifyNodeDetach(d_copy, ${ast.getObjectName()});
       this.modelAccessor.notifyNodeAttach(${ast.getObjectName()}.${ast.getGetter()}(), ${ast.getObjectName()});
     } else {
       if(${ast.getObjectName()}.${ast.getGetIsPresent()}) {
         var d_copy = ${ast.getObjectName()}.${ast.getGetter()}();
-        this.modelAccessor.notifyNodeDetach(d_copy, ${ast.getObjectName()});
         ${ast.getObjectName()}.${ast.getSetter()}Absent();
         this.modelAccessor.notifyModification(${ast.getObjectName()}, "${ast.getAttributeName()}", ModificationOp.UNSET, d_copy, null);
+        this.modelAccessor.notifyNodeDetach(d_copy, ${ast.getObjectName()});
       }
     }
   }
