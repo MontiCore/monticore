@@ -12,6 +12,7 @@ the following language components:
 
 * [`MCBasicTypes`](MCBasicTypes.mc4)
 * [`MCCollectionTypes`](MCCollectionTypes.mc4)
+* [`MCShortCollectionTypes`](MCShortCollectionTypes.mc4)
 * [`MCSimpleGenericTypes`](MCSimpleGenericTypes.mc4)
 * [`MCFullGenericTypes`](MCFullGenericTypes.mc4)
 * [`MCArrayTypes`](MCArrayTypes.mc4)
@@ -100,6 +101,17 @@ like the union type `Foo | Bar` which is the type that is "`Foo` or `Bar`".
 As structural types are orthogonal to other kinds of types,
 `MCStructuralTypes` can be combined with any of the above
 language components.
+
+## [`MCShortCollectionTypes`](MCShortCollectionTypes.mc4)
+
+This language component allows to express optional types
+with the short notation `Person?`,
+which is equivalent to `Optional<Person>`.
+`MCShortCollectionTypes` extends `MCCollectionTypes`
+and can be combined with any of the above language components,
+as well as with other language components using `?`,
+e.g., the conditional expression `c ? a : b`
+or the operators of `OptionalOperators`.
 
 ## [`SIUnitTypes4Math`](../siunit/SIUnitTypes4Math.mc4)
 

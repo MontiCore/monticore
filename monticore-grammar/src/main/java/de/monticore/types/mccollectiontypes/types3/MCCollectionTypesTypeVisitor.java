@@ -1,79 +1,77 @@
 /* (c) https://github.com/MontiCore/monticore */
 package de.monticore.types.mccollectiontypes.types3;
 
-import de.monticore.symbols.basicsymbols._symboltable.TypeSymbol;
 import de.monticore.types.check.SymTypeExpression;
 import de.monticore.types.check.SymTypeExpressionFactory;
-import de.monticore.types.mcbasictypes._ast.ASTMCType;
 import de.monticore.types.mccollectiontypes._ast.ASTMCBasicTypeArgument;
 import de.monticore.types.mccollectiontypes._ast.ASTMCListType;
 import de.monticore.types.mccollectiontypes._ast.ASTMCMapType;
 import de.monticore.types.mccollectiontypes._ast.ASTMCOptionalType;
 import de.monticore.types.mccollectiontypes._ast.ASTMCPrimitiveTypeArgument;
 import de.monticore.types.mccollectiontypes._ast.ASTMCSetType;
-import de.monticore.types.mccollectiontypes._ast.ASTMCTypeArgument;
 import de.monticore.types.mccollectiontypes._visitor.MCCollectionTypesVisitor2;
+import de.monticore.types.mccollectiontypes.types3.util.MCCollectionSymTypeFactory;
 import de.monticore.types3.AbstractTypeVisitor;
-import de.se_rwth.commons.logging.Log;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
 
 public class MCCollectionTypesTypeVisitor extends AbstractTypeVisitor
     implements MCCollectionTypesVisitor2 {
 
   @Override
   public void endVisit(ASTMCListType t) {
-    synthesizeCollectionType(t, List.of(t.getMCTypeArgument()), "List");
+    SymTypeExpression type;
+    SymTypeExpression innerType =
+        getType4Ast().getPartialTypeOfTypeId(t.getMCTypeArgument());
+    if (innerType.isObscureType()) {
+      type = SymTypeExpressionFactory.createObscureType();
+    }
+    else {
+      type = MCCollectionSymTypeFactory.createList(innerType);
+    }
+    getType4Ast().setTypeOfTypeIdentifier(t, type);
   }
 
   @Override
   public void endVisit(ASTMCSetType t) {
-    synthesizeCollectionType(t, List.of(t.getMCTypeArgument()), "Set");
+    SymTypeExpression type;
+    SymTypeExpression innerType =
+        getType4Ast().getPartialTypeOfTypeId(t.getMCTypeArgument());
+    if (innerType.isObscureType()) {
+      type = SymTypeExpressionFactory.createObscureType();
+    }
+    else {
+      type = MCCollectionSymTypeFactory.createSet(innerType);
+    }
+    getType4Ast().setTypeOfTypeIdentifier(t, type);
   }
 
   @Override
   public void endVisit(ASTMCOptionalType t) {
-    synthesizeCollectionType(t, List.of(t.getMCTypeArgument()), "Optional");
+    SymTypeExpression type;
+    SymTypeExpression innerType =
+        getType4Ast().getPartialTypeOfTypeId(t.getMCTypeArgument());
+    if (innerType.isObscureType()) {
+      type = SymTypeExpressionFactory.createObscureType();
+    }
+    else {
+      type = MCCollectionSymTypeFactory.createOptional(innerType);
+    }
+    getType4Ast().setTypeOfTypeIdentifier(t, type);
   }
 
   @Override
   public void endVisit(ASTMCMapType t) {
-    synthesizeCollectionType(t, List.of(t.getKey(), t.getValue()), "Map");
-  }
-
-  protected void synthesizeCollectionType(
-      ASTMCType mcType,
-      List<ASTMCTypeArgument> args,
-      String name
-  ) {
     SymTypeExpression type;
-    Optional<TypeSymbol> symbolOpt =
-        getAsBasicSymbolsScope(mcType.getEnclosingScope()).resolveType(name);
-    if (symbolOpt.isEmpty()) {
-      Log.error(String.format("0xE9FD0 Cannot find symbol %s", name),
-          mcType.get_SourcePositionStart(),
-          mcType.get_SourcePositionEnd()
-      );
+    SymTypeExpression keyType =
+        getType4Ast().getPartialTypeOfTypeId(t.getKey());
+    SymTypeExpression valueType =
+        getType4Ast().getPartialTypeOfTypeId(t.getValue());
+    if (keyType.isObscureType() || valueType.isObscureType()) {
       type = SymTypeExpressionFactory.createObscureType();
     }
     else {
-      List<SymTypeExpression> argTypes = new ArrayList<>();
-      for (ASTMCTypeArgument arg : args) {
-        SymTypeExpression argType = getType4Ast().getPartialTypeOfTypeId(arg);
-        if (argType.isObscureType()) {
-          Log.error("0xE9FD1 type argument '" + arg.printType()
-                  + "' could not be calculated",
-              mcType.get_SourcePositionStart(),
-              mcType.get_SourcePositionEnd()
-          );
-        }
-        argTypes.add(argType);
-      }
-      type = SymTypeExpressionFactory.createGenerics(symbolOpt.get(), argTypes);
+      type = MCCollectionSymTypeFactory.createMap(keyType, valueType);
     }
-    getType4Ast().setTypeOfTypeIdentifier(mcType, type);
+    getType4Ast().setTypeOfTypeIdentifier(t, type);
   }
 
   @Override
