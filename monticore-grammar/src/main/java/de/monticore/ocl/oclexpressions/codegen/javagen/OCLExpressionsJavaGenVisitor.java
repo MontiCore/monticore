@@ -280,7 +280,7 @@ public class OCLExpressionsJavaGenVisitor
 
   @Override
   public void traverse(ASTIterateExpression node) {
-    state.printExpressionBeginLambda(typeOf(node.getInit().getExpression()));
+    state.printExpressionBeginLambda(typeOf(node));
 
     node.getInit().accept(getTraverser());
 

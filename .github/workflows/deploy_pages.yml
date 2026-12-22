@@ -48,7 +48,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install mkdocs mkdocs-material
-          git clone https://monticore:$GITLAB_TOKEN@git.rwth-aachen.de/se/infrastructure/monticore-pygments-highlighting.git
+          git clone https://monticore:$GITLAB_TOKEN@gitlab.git.nrw/rwth-se/infrastructure/monticore-pygments-highlighting.git
           pip install -r ./monticore-pygments-highlighting/requirements.txt
           pip install ./monticore-pygments-highlighting
       - name: Preprocess the docs

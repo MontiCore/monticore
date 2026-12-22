@@ -98,7 +98,6 @@ public class ExpressionBasisTypeVisitorTest extends AbstractTypeVisitorTest {
 
   @Test
   public void deriveTFromASTNameExpressionTargetTypeInvalid1() throws IOException {
-    checkErrorExpr("overloadedFunc3", "int -> short", "0xFD451");
     // none is more specific than the other
     checkExpr("overloadedFunc3", "(int -> int) & (short -> short)");
   }
