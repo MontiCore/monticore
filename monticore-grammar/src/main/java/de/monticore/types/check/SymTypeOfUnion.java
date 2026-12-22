@@ -53,7 +53,7 @@ public class SymTypeOfUnion extends SymTypeExpression {
       return false;
     }
     for (SymTypeExpression ownExpr : this.getUnionizedTypeSet()) {
-      if (other.parallelStreamUnionizedTypes().noneMatch(ownExpr::deepEquals)) {
+      if (other.streamUnionizedTypes().noneMatch(ownExpr::deepEquals)) {
         return false;
       }
     }
