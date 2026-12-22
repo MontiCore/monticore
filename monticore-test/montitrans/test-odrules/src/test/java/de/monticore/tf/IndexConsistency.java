@@ -116,6 +116,17 @@ public class IndexConsistency implements IIncrementalListener {
    */
   public static void assertConsistentNotifications(ASTNode root, Supplier<ITraverser> traverser,
       Function<ModelAccessor, ODRule> rule) throws ReflectiveOperationException {
+    assertConsistentNotifications(root, traverser, rule, () -> {});
+  }
+
+  /**
+   * As above, additionally runs the given checks after the replacement and asserts that the undo
+   * restores the structure of the model
+   */
+  public static void assertConsistentNotifications(ASTNode root, Supplier<ITraverser> traverser,
+      Function<ModelAccessor, ODRule> rule, Runnable afterReplacement)
+      throws ReflectiveOperationException {
+    Map<ASTNode, ASTNode> parentsBefore = computeParents(root, traverser);
     ModelAccessor ma = new ModelAccessor(traverser, root);
     Set<ASTNode> nodesBefore = Set.copyOf(ma.getCandidateIndex().getAllNodes());
     IndexConsistency consistency = new IndexConsistency(root, traverser);
@@ -126,12 +137,14 @@ public class IndexConsistency implements IIncrementalListener {
     testee.doReplacement();
     consistency.assertNoErrors();
     assertIndicesUpToDate(ma, root, traverser);
+    afterReplacement.run();
 
     // undoReplacement is generated for each rule, but not declared in ODRule
     testee.getClass().getMethod("undoReplacement").invoke(testee);
     consistency.assertNoErrors();
     assertIndicesUpToDate(ma, root, traverser);
     assertEquals(nodesBefore, Set.copyOf(ma.getCandidateIndex().getAllNodes()));
+    assertEquals(parentsBefore, computeParents(root, traverser), "undo did not restore the model");
   }
 
   /** The parent of every node of the model (null for the root) */

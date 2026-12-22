@@ -74,7 +74,18 @@
   // single attribute (no list)
   // no value was given -> deletion
   for (${ast.getType()} d : ${ast.getOldValueGetter()}) {
-    ${ast.getObjectType()} ${ast.getObjectName()} = ${ast.getObjectGetter()}.get(${ast.getOldValueGetter()}.indexOf(d));
+    // the object is the one containing the value: the lists of the objects and the values are not
+    // aligned, if the link crosses two lists
+    ${ast.getObjectType()} ${ast.getObjectName()} = null;
+    for (${ast.getObjectType()} ${ast.getObjectName()}_cand : ${ast.getObjectGetter()}) {
+      if (<#if ast.attributeOptional>${ast.getObjectName()}_cand.${ast.getGetIsPresent()} && </#if>${ast.getObjectName()}_cand.${ast.getGetter()}() == d) {
+        ${ast.getObjectName()} = ${ast.getObjectName()}_cand;
+        break;
+      }
+    }
+    if (${ast.getObjectName()} == null) {
+      continue;
+    }
     <#if ast.attributeOptional>
     if (${ast.getObjectName()}.${ast.getGetIsPresent()}) {
       m.${ast.getObjectName()}_${ast.getOldValue()}_before.put(${ast.getObjectName()}, ${ast.getObjectName()}.${ast.getGetter()}());
@@ -105,8 +116,12 @@
 <#elseif !ast.attributeIterated && !ast.copy>
   // single attribute (not in a list)
   // a value is given -> change from to new objects
-  for (${ast.getType()} d : ${ast.getValueGetter()}) {
-    ${ast.getObjectType()} ${ast.getObjectName()} = ${ast.getObjectGetter()}.get(${ast.getValueGetter()}.indexOf(d));
+  List<${ast.getType()}> ${ast.getObjectName()}_${ast.getValue()}_values = ${ast.getValueGetter()};
+  List<${ast.getObjectType()}> ${ast.getObjectName()}_${ast.getValue()}_objects = ${ast.getObjectGetter()};
+  // the lists of the objects and the values may differ in size, if the link crosses two lists
+  for (int i = 0; i < Math.min(${ast.getObjectName()}_${ast.getValue()}_values.size(), ${ast.getObjectName()}_${ast.getValue()}_objects.size()); i++) {
+    ${ast.getType()} d = ${ast.getObjectName()}_${ast.getValue()}_values.get(i);
+    ${ast.getObjectType()} ${ast.getObjectName()} = ${ast.getObjectName()}_${ast.getValue()}_objects.get(i);
     <#if ast.attributeOptional>if (${ast.getObjectName()}.${ast.getGetIsPresent()}) {</#if>
       m.${ast.getObjectName()}_${ast.getValue()}_before.put(${ast.getObjectName()}, ${ast.getObjectName()}.${ast.getGetter()}());
     <#if ast.attributeOptional>}</#if>
@@ -123,8 +138,12 @@
 <#elseif !ast.attributeIterated && ast.copy>
   // single attribute (not in a list)
   // Make a copy
-  for (${ast.getType()} d : ${ast.getValueGetter()}) {
-    ${ast.getObjectType()} ${ast.getObjectName()} = ${ast.getObjectGetter()}.get(${ast.getValueGetter()}.indexOf(d));
+  List<${ast.getType()}> ${ast.getObjectName()}_${ast.getValue()}_values = ${ast.getValueGetter()};
+  List<${ast.getObjectType()}> ${ast.getObjectName()}_${ast.getValue()}_objects = ${ast.getObjectGetter()};
+  // the lists of the objects and the values may differ in size, if the link crosses two lists
+  for (int i = 0; i < Math.min(${ast.getObjectName()}_${ast.getValue()}_values.size(), ${ast.getObjectName()}_${ast.getValue()}_objects.size()); i++) {
+    ${ast.getType()} d = ${ast.getObjectName()}_${ast.getValue()}_values.get(i);
+    ${ast.getObjectType()} ${ast.getObjectName()} = ${ast.getObjectName()}_${ast.getValue()}_objects.get(i);
     <#if ast.attributeOptional>if (${ast.getObjectName()}.${ast.getGetIsPresent()}) {</#if>
       m.${ast.getObjectName()}_${ast.getValue()}_before.put(${ast.getObjectName()}, ${ast.getObjectName()}.${ast.getGetter()}());
     <#if ast.attributeOptional>}</#if>

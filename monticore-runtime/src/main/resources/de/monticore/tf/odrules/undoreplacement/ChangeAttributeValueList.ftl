@@ -98,8 +98,12 @@
 <#elseif !ast.attributeIterated && !ast.copy>
   // single attribute (not in a list)
   // a value is given -> undo change
-  for (${ast.getType()} d : ${ast.getValueGetter()}) {
-    ${ast.getObjectType()} ${ast.getObjectName()} = ${ast.getObjectGetter()}.get(${ast.getValueGetter()}.indexOf(d));
+  List<${ast.getType()}> ${ast.getObjectName()}_${ast.getValue()}_values = ${ast.getValueGetter()};
+  List<${ast.getObjectType()}> ${ast.getObjectName()}_${ast.getValue()}_objects = ${ast.getObjectGetter()};
+  // in reverse order, as a value may have been moved from an object changed before
+  for (int i = Math.min(${ast.getObjectName()}_${ast.getValue()}_values.size(), ${ast.getObjectName()}_${ast.getValue()}_objects.size()) - 1; i >= 0; i--) {
+    ${ast.getType()} d = ${ast.getObjectName()}_${ast.getValue()}_values.get(i);
+    ${ast.getObjectType()} ${ast.getObjectName()} = ${ast.getObjectName()}_${ast.getValue()}_objects.get(i);
     // as for lists: modification, detachment of the removed value, attachment of the restored value
     if (m.${ast.getObjectName()}_${ast.getValue()}_before.containsKey(${ast.getObjectName()})) {
       ${ast.getObjectName()}.${ast.getSetter()}(m.${ast.getObjectName()}_${ast.getValue()}_before.get(${ast.getObjectName()}));
@@ -117,8 +121,12 @@
 <#elseif !ast.attributeIterated && ast.copy>
   // single attribute (not in a list)
   // undo copy
-  for (${ast.getType()} d : ${ast.getValueGetter()}) {
-  ${ast.getObjectType()} ${ast.getObjectName()} = ${ast.getObjectGetter()}.get(${ast.getValueGetter()}.indexOf(d));
+  List<${ast.getType()}> ${ast.getObjectName()}_${ast.getValue()}_values = ${ast.getValueGetter()};
+  List<${ast.getObjectType()}> ${ast.getObjectName()}_${ast.getValue()}_objects = ${ast.getObjectGetter()};
+  // in reverse order, as a value may have been moved from an object changed before
+  for (int i = Math.min(${ast.getObjectName()}_${ast.getValue()}_values.size(), ${ast.getObjectName()}_${ast.getValue()}_objects.size()) - 1; i >= 0; i--) {
+    ${ast.getType()} d = ${ast.getObjectName()}_${ast.getValue()}_values.get(i);
+    ${ast.getObjectType()} ${ast.getObjectName()} = ${ast.getObjectName()}_${ast.getValue()}_objects.get(i);
     if (m.${ast.getObjectName()}_${ast.getValue()}_before.containsKey(${ast.getObjectName()})) {
       var d_copy = ${ast.getObjectName()}.${ast.getGetter()}();
       ${ast.getObjectName()}.${ast.getSetter()}(m.${ast.getObjectName()}_${ast.getValue()}_before.get(${ast.getObjectName()}));
