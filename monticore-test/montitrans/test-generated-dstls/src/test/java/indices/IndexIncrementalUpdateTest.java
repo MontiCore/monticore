@@ -5,15 +5,16 @@ import de.monticore.runtime.junit.TestWithMCLanguage;
 import de.monticore.tf.*;
 import de.monticore.tf.runtime.inc.ModelAccessor;
 import de.monticore.tf.runtime.inc.ModificationOp;
+import de.monticore.visitor.ITraverser;
+import de.monticore.visitor.IVisitor;
 import mc.testcases.statechart.statechart.StatechartMill;
 import mc.testcases.statechart.statechart._ast.*;
 import mc.testcases.statechart.statechart._parser.StatechartParser;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -691,6 +692,210 @@ public class IndexIncrementalUpdateTest {
     assertEquals(statesBefore, sc.get().getStateList());
     assertEquals(nodesBefore, Set.copyOf(ma.getCandidateIndex().getAllNodes()));
     assertMovedBack(statesBefore, wrapper, sc.get(), ma, testListener);
+  }
+
+  /** Several elements added to the same list of a created object are notified with their own position */
+  @Test
+  public void testListIndicesInCreatedObject() throws Exception {
+    StatechartParser px = StatechartMill.parser();
+    Optional<ASTStatechart> sc = px.parse("src/test/resources/trafo/SC_withDo.sc");
+
+    assertTrue(sc.isPresent());
+    assertFalse(px.hasErrors());
+
+    ModelAccessor ma = new ModelAccessor(StatechartMill::inheritanceTraverser, sc.get());
+    IncrementalTestListener testListener = new IncrementalTestListener();
+    ma.attachListener(testListener);
+
+    assertTrue(new EliminateDo(ma).doAll());
+
+    // timer.set(self, delay) has two arguments
+    assertTrue(testListener.getNotifications().stream()
+        .anyMatch(c -> c instanceof IncrementalTestListener.ASTNodeListModificationCall l
+            && l.attributeName().equals("argument") && l.idx() == 0));
+    assertListIndicesOfCreatedNodes(testListener);
+    assertIndicesUpToDate(ma, sc.get());
+  }
+
+  /** A copy of a single node, which is added to a created object, is added to the indices */
+  @Test
+  public void testCopyIntoCreatedState() throws Exception {
+    StatechartParser px = StatechartMill.parser();
+    Optional<ASTStatechart> sc = px.parse("src/test/resources/trafo/PedestrianLight.sc");
+
+    assertTrue(sc.isPresent());
+    assertFalse(px.hasErrors());
+
+    ModelAccessor ma = new ModelAccessor(StatechartMill::inheritanceTraverser, sc.get());
+    Set<ASTNode> nodesBefore = Set.copyOf(ma.getCandidateIndex().getAllNodes());
+    IncrementalTestListener testListener = new IncrementalTestListener();
+    ma.attachListener(testListener);
+
+    CopyEntryIntoNewState trafo = new CopyEntryIntoNewState(ma)
+        .set_$S("PedestrianLightOff").set_$newState("Copy");
+    assertTrue(trafo.doAll());
+    ASTEntryAction original = trafo.get_state_1().getEntryAction();
+    ASTEntryAction copy = trafo.get_state_2().getEntryAction();
+    assertNotSame(original, copy);
+    assertTrue(original.deepEquals(copy));
+
+    assertTrue(testListener.getNotifications()
+        .contains(new IncrementalTestListener.ASTNodeCreationCall(copy)));
+    assertIndicesUpToDate(ma, sc.get());
+
+    trafo.undoReplacement();
+    assertEquals(nodesBefore, Set.copyOf(ma.getCandidateIndex().getAllNodes()));
+    assertIndicesUpToDate(ma, sc.get());
+  }
+
+  /** Copies of several nodes, which are added to the same list of a created object */
+  @Test
+  public void testCopiesIntoCreatedState() throws Exception {
+    StatechartParser px = StatechartMill.parser();
+    Optional<ASTStatechart> sc = px.parse("src/test/resources/trafo/PedestrianLight.sc");
+
+    assertTrue(sc.isPresent());
+    assertFalse(px.hasErrors());
+
+    ModelAccessor ma = new ModelAccessor(StatechartMill::inheritanceTraverser, sc.get());
+    Set<ASTNode> nodesBefore = Set.copyOf(ma.getCandidateIndex().getAllNodes());
+    IncrementalTestListener testListener = new IncrementalTestListener();
+    ma.attachListener(testListener);
+
+    CopyTransitionsIntoNewState trafo = new CopyTransitionsIntoNewState(ma)
+        .set_$S("PedestrianLightOn").set_$newState("Copy");
+    assertTrue(trafo.doAll());
+    List<ASTTransition> originals = trafo.get_state_1().getTransitionList();
+    List<ASTTransition> copies = trafo.get_state_2().getTransitionList();
+    assertEquals(2, originals.size());
+    assertEquals(2, copies.size());
+    for (ASTTransition copy : copies) {
+      assertTrue(originals.stream().noneMatch(o -> o == copy));
+      assertTrue(testListener.getNotifications()
+          .contains(new IncrementalTestListener.ASTNodeCreationCall(copy)));
+    }
+
+    assertListIndicesOfCreatedNodes(testListener);
+    assertIndicesUpToDate(ma, sc.get());
+
+    trafo.undoReplacement();
+    assertEquals(nodesBefore, Set.copyOf(ma.getCandidateIndex().getAllNodes()));
+    assertIndicesUpToDate(ma, sc.get());
+  }
+
+  /** An optional node, which is present, is moved into a created object */
+  @Test
+  public void testMovePresentOptionalIntoCreatedState() throws Exception {
+    StatechartParser px = StatechartMill.parser();
+    Optional<ASTStatechart> sc = px.parse("src/test/resources/trafo/PedestrianLight.sc");
+
+    assertTrue(sc.isPresent());
+    assertFalse(px.hasErrors());
+
+    ModelAccessor ma = new ModelAccessor(StatechartMill::inheritanceTraverser, sc.get());
+    Set<ASTNode> nodesBefore = Set.copyOf(ma.getCandidateIndex().getAllNodes());
+    IncrementalTestListener testListener = new IncrementalTestListener();
+    ma.attachListener(testListener);
+
+    MoveOptionalEntryIntoNewState trafo = new MoveOptionalEntryIntoNewState(ma)
+        .set_$S("PedestrianLightOff").set_$newState("Wrapper");
+    ASTState oldParent = sc.get().getState(0);
+    ASTEntryAction entry = oldParent.getEntryAction();
+    assertTrue(trafo.doAll());
+    ASTState newParent = trafo.get_state_2();
+
+    assertFalse(oldParent.isPresentEntryAction());
+    assertSame(entry, newParent.getEntryAction());
+    int detach = testListener.getNotifications()
+        .indexOf(new IncrementalTestListener.ASTNodeDetachCall(entry, oldParent));
+    int attach = testListener.getNotifications()
+        .indexOf(new IncrementalTestListener.ASTNodeAttachCall(entry, newParent));
+    assertTrue(detach >= 0, "missing detach");
+    assertTrue(detach < attach, "detach has to precede attach");
+    assertIndicesUpToDate(ma, sc.get());
+
+    trafo.undoReplacement();
+    assertSame(entry, oldParent.getEntryAction());
+    assertEquals(nodesBefore, Set.copyOf(ma.getCandidateIndex().getAllNodes()));
+    assertIndicesUpToDate(ma, sc.get());
+  }
+
+  /** An optional node, which is absent, is "moved" into a created object */
+  @Test
+  public void testMoveAbsentOptionalIntoCreatedState() throws Exception {
+    StatechartParser px = StatechartMill.parser();
+    Optional<ASTStatechart> sc = px.parse("src/test/resources/trafo/PedestrianLight.sc");
+
+    assertTrue(sc.isPresent());
+    assertFalse(px.hasErrors());
+
+    ModelAccessor ma = new ModelAccessor(StatechartMill::inheritanceTraverser, sc.get());
+    Set<ASTNode> nodesBefore = Set.copyOf(ma.getCandidateIndex().getAllNodes());
+
+    MoveOptionalEntryIntoNewState trafo = new MoveOptionalEntryIntoNewState(ma)
+        .set_$S("PedestrianLightOn").set_$newState("Wrapper");
+    assertTrue(trafo.doAll());
+    assertFalse(trafo.get_state_2().isPresentEntryAction());
+    assertIndicesUpToDate(ma, sc.get());
+
+    trafo.undoReplacement();
+    assertEquals(nodesBefore, Set.copyOf(ma.getCandidateIndex().getAllNodes()));
+    assertIndicesUpToDate(ma, sc.get());
+  }
+
+  /**
+   * Checks that the indices match the current model: the candidate index contains exactly the nodes of
+   * the model and the parent index knows the actual parent of every node.
+   * (A second model accessor cannot be used for the comparison, as the parents are stored in the nodes.)
+   */
+  protected void assertIndicesUpToDate(ModelAccessor ma, ASTStatechart sc) {
+    Map<ASTNode, ASTNode> parents = new IdentityHashMap<>();
+    Deque<ASTNode> path = new ArrayDeque<>();
+    ITraverser traverser = StatechartMill.inheritanceTraverser();
+    traverser.add4IVisitor(new IVisitor() {
+      @Override
+      public void visit(ASTNode node) {
+        parents.put(node, path.peek());
+        path.push(node);
+      }
+
+      @Override
+      public void endVisit(ASTNode node) {
+        path.pop();
+      }
+    });
+    sc.accept(traverser);
+
+    Set<ASTNode> nodes = Set.copyOf(parents.keySet());
+    assertEquals(nodes, Set.copyOf(ma.getCandidateIndex().getAllNodes()));
+    for (ASTNode node : nodes) {
+      String name = node.getClass().getSimpleName();
+      if (parents.get(node) != null) {
+        assertSame(parents.get(node), ma.getParentIndex().getParent(node), "wrong parent of " + name);
+      }
+      Collection<ASTNode> candidates = ma.getCandidateIndex().getCandidateNodes(node.getClass());
+      assertTrue(candidates.contains(node), "missing candidate " + name);
+      assertTrue(nodes.containsAll(candidates), "outdated candidates of " + name);
+    }
+  }
+
+  /** Checks that every element added to a list of a created node was notified with its actual position */
+  protected void assertListIndicesOfCreatedNodes(IncrementalTestListener testListener)
+      throws ReflectiveOperationException {
+    Set<ASTNode> created = testListener.getNotifications().stream()
+        .filter(IncrementalTestListener.ASTNodeCreationCall.class::isInstance)
+        .map(c -> ((IncrementalTestListener.ASTNodeCreationCall) c).node())
+        .collect(Collectors.toSet());
+    for (IncrementalTestListener.NotificationRecord call : testListener.getNotifications()) {
+      if (call instanceof IncrementalTestListener.ASTNodeListModificationCall c
+          && c.modificationType() == ModificationOp.SET && created.contains(c.node())) {
+        String attr = c.attributeName();
+        List<?> list = (List<?>) c.node().getClass()
+            .getMethod("get" + Character.toUpperCase(attr.charAt(0)) + attr.substring(1) + "List")
+            .invoke(c.node());
+        assertSame(c.newValue(), list.get(c.idx()), "wrong index for " + attr);
+      }
+    }
   }
 
   /** Checks that the states were moved from the created object back to their old parent */

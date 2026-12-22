@@ -32,6 +32,7 @@ List<Runnable> movedNodeNotifications = new ArrayList<>();
       <#list ast.getReplacement().getChangesList() as change>
         <#if change.getObjectName() == create.getName()>
           <#if change.isPresentValue()>
+            <#assign isOptionalValue = false>
             <#if change.isPrimitiveType()>
               <#assign changeGetValue = change.getValue()>
             <#elseif change.isValueStringList()>
@@ -52,7 +53,9 @@ List<Runnable> movedNodeNotifications = new ArrayList<>();
             <#else>
               <#assign changeGetValue = "m.${change.getValue()}">
               <#if hierarchyHelper.isWithinOptionalStructure(change.getObjectName()) || change.valueWithinOpt>
-                if(${changeGetValue}.isPresent())
+                <#-- the value (and all notifications about it) is only added if it is present -->
+                <#assign isOptionalValue = true>
+                <#assign optionalValue = changeGetValue>
                 <#assign changeGetValue += ".get()">
               </#if>
             </#if>
@@ -79,26 +82,34 @@ List<Runnable> movedNodeNotifications = new ArrayList<>();
               </#if>
         delayedAttachmentNotifications.add(p -> this.modelAccessor.notifyNodeAttach(newValue, p));
       }
-            <#elseif change.isCopy()>
-      ${change.getValueType()} cloneObj = ${changeGetValue}.deepClone();
-      builder.${change.getSetter()}(cloneObj);
-              <#if change.isAttributeIterated()>
-      delayedAttachmentNotifications.add(p -> this.modelAccessor.notifyListModification(p, "${change.getAttributeName()}", m.${create.getName()}.${change.getGetter()}().size() - 1, ModificationOp.SET, null, cloneObj));
-              <#else>
-      delayedAttachmentNotifications.add(p -> this.modelAccessor.notifyModification(p, "${change.getAttributeName()}", ModificationOp.SET, null, cloneObj));
-              </#if>
-      delayedAttachmentNotifications.add(p -> this.modelAccessor.notifyNodeAttach(cloneObj, p));
             <#else>
-      builder.${change.getSetter()}(${changeGetValue});
-              <#if change.isAttributeIterated()>
-      delayedAttachmentNotifications.add(p -> this.modelAccessor.notifyListModification(p, "${change.getAttributeName()}", m.${create.getName()}.${change.getGetter()}().size() - 1, ModificationOp.SET, null, ${changeGetValue}));
+      <#-- each change gets its own block, so the local variables of several changes do not clash -->
+      {
+              <#if isOptionalValue>
+      if (${optionalValue}.isPresent()) {
+              </#if>
+              <#if change.isCopy()>
+        ${change.getValueType()} newValue = ${changeGetValue}.deepClone();
+        delayedAttachmentNotifications.add(p -> notifyDeepClone(newValue));
               <#else>
-      delayedAttachmentNotifications.add(p -> this.modelAccessor.notifyModification(p, "${change.getAttributeName()}", ModificationOp.SET, null, ${changeGetValue}));
+        var newValue = ${changeGetValue};
               </#if>
-              <#if hierarchyHelper.isCreatedObject(ast.getReplacement(), change.getValue())
+        builder.${change.getSetter()}(newValue);
+              <#if change.isAttributeIterated()>
+        <#-- determine the index now, as the list is already complete when the notification is sent -->
+        int valIdx = builder.${change.getGetter()}().size() - 1;
+        delayedAttachmentNotifications.add(p -> this.modelAccessor.notifyListModification(p, "${change.getAttributeName()}", valIdx, ModificationOp.SET, null, newValue));
+              <#else>
+        delayedAttachmentNotifications.add(p -> this.modelAccessor.notifyModification(p, "${change.getAttributeName()}", ModificationOp.SET, null, newValue));
+              </#if>
+              <#if change.isCopy() || hierarchyHelper.isCreatedObject(ast.getReplacement(), change.getValue())
                   || (change.isComposite() && !change.isPrimitiveType() && !change.isValueStringList())>
-      delayedAttachmentNotifications.add(p -> this.modelAccessor.notifyNodeAttach(${changeGetValue}, p));
+        delayedAttachmentNotifications.add(p -> this.modelAccessor.notifyNodeAttach(newValue, p));
               </#if>
+              <#if isOptionalValue>
+      }
+              </#if>
+      }
             </#if>
           <#else>
       builder.${change.getSetter()}();
