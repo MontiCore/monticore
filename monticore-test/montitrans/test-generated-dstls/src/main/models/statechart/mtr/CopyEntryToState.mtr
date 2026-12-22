@@ -1,0 +1,10 @@
+/* (c) https://github.com/MontiCore/monticore */
+// copies the entry action of a state to another state (replacing its entry action, if present)
+{
+  state $A {
+    EntryAction $E
+  }
+  state $B {
+    [[ :- EntryAction $E ]]
+  }
+}

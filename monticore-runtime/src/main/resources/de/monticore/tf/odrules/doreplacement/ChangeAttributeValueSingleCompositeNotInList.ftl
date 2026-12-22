@@ -95,12 +95,15 @@ ${signature("ruleClassName")}
     <#-- an absent optional value is set, an existing one is replaced -->
     <#assign modificationOp = "${before} == null ? ModificationOp.SET : ModificationOp.REPLACE">
     <#if ast.copy>
-    ${ast.getValueType()} clonedValue = ${ast.getValueGetter()}.deepClone();
-    ${ast.getObjectGetter()}.${ast.getSetter()}();
+    {
+      <#-- own block, so the clones of several changes do not clash -->
+      ${ast.getValueType()} clonedValue = ${ast.getValueGetter()}.deepClone();
+      ${ast.getObjectGetter()}.${ast.getSetter()}(clonedValue);
 
-    notifyDeepClone(clonedValue);
-    this.modelAccessor.notifyModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", ${modificationOp}, ${before}, clonedValue);
-    this.modelAccessor.notifyNodeAttach(clonedValue, ${ast.getObjectGetter()});
+      notifyDeepClone(clonedValue);
+      this.modelAccessor.notifyModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", ${modificationOp}, ${before}, clonedValue);
+      this.modelAccessor.notifyNodeAttach(clonedValue, ${ast.getObjectGetter()});
+    }
     <#else>
     ${ast.getObjectGetter()}.${ast.getSetter()}(${ast.getValueGetter()});
     this.modelAccessor.notifyModification(${ast.getObjectGetter()}, "${ast.getAttributeName()}", ${modificationOp}, ${before}, ${ast.getValueGetter()});

@@ -912,6 +912,81 @@ public class IndexIncrementalUpdateTest {
     assertIndicesUpToDate(ma, sc.get());
   }
 
+  /** A copy is set as absent single value of an existing object */
+  @Test
+  public void testCopySingleValue() throws Exception {
+    assertCopiedEntry("PedestrianLightOn", ModificationOp.SET);
+  }
+
+  /** A copy replaces the single value of an existing object */
+  @Test
+  public void testCopyReplacesSingleValue() throws Exception {
+    assertCopiedEntry("Red", ModificationOp.REPLACE);
+  }
+
+  /** Copies the entry action of PedestrianLightOff to the given state and checks the notifications */
+  protected void assertCopiedEntry(String target, ModificationOp expectedOp) throws Exception {
+    StatechartParser px = StatechartMill.parser();
+    Optional<ASTStatechart> sc = px.parse("src/test/resources/trafo/PedestrianLight.sc");
+
+    assertTrue(sc.isPresent());
+    assertFalse(px.hasErrors());
+
+    ModelAccessor ma = new ModelAccessor(StatechartMill::inheritanceTraverser, sc.get());
+    Set<ASTNode> nodesBefore = Set.copyOf(ma.getCandidateIndex().getAllNodes());
+    IncrementalTestListener testListener = new IncrementalTestListener();
+    ma.attachListener(testListener);
+
+    ASTState state = findState(sc.get().getStateList(), target);
+    ASTEntryAction oldEntry = state.isPresentEntryAction() ? state.getEntryAction() : null;
+    assertEquals(expectedOp == ModificationOp.SET, oldEntry == null);
+
+    CopyEntryToState trafo = new CopyEntryToState(ma).set_$A("PedestrianLightOff").set_$B(target);
+    assertTrue(trafo.doAll());
+    ASTState source = trafo.get_state_1();
+    assertSame(state, trafo.get_state_2());
+    ASTEntryAction copy = state.getEntryAction();
+    assertNotSame(source.getEntryAction(), copy);
+    assertTrue(source.getEntryAction().deepEquals(copy));
+
+    assertTrue(testListener.getNotifications()
+        .contains(new IncrementalTestListener.ASTNodeCreationCall(copy)));
+    assertTrue(testListener.getNotifications().contains(new IncrementalTestListener.ASTNodeModificationCall(
+        state, "entryAction", expectedOp, oldEntry, copy)));
+    if (oldEntry != null) {
+      int detach = testListener.getNotifications()
+          .indexOf(new IncrementalTestListener.ASTNodeDetachCall(oldEntry, state));
+      int attach = testListener.getNotifications()
+          .indexOf(new IncrementalTestListener.ASTNodeAttachCall(copy, state));
+      assertTrue(detach >= 0, "missing detach of the replaced value");
+      assertTrue(detach < attach, "detach has to precede attach");
+    }
+    assertIndicesUpToDate(ma, sc.get());
+
+    trafo.undoReplacement();
+    if (oldEntry == null) {
+      assertFalse(state.isPresentEntryAction());
+    } else {
+      assertSame(oldEntry, state.getEntryAction());
+    }
+    assertEquals(nodesBefore, Set.copyOf(ma.getCandidateIndex().getAllNodes()));
+    assertIndicesUpToDate(ma, sc.get());
+  }
+
+  /** The (possibly nested) state with the given name */
+  protected ASTState findState(List<ASTState> states, String name) {
+    for (ASTState state : states) {
+      if (state.getName().equals(name)) {
+        return state;
+      }
+      ASTState inner = findState(state.getStateList(), name);
+      if (inner != null) {
+        return inner;
+      }
+    }
+    return null;
+  }
+
   /**
    * Checks that the indices match the current model: the candidate index contains exactly the nodes of
    * the model and the parent index knows the actual parent of every node.
