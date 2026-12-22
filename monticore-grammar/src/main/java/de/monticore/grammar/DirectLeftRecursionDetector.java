@@ -8,6 +8,7 @@ import de.monticore.grammar.grammar._ast.ASTRuleComponent;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Checks if a MC production is a left directly left recursive: e.g. of the form {@code A -> A.*}
@@ -50,6 +51,17 @@ public class DirectLeftRecursionDetector {
     return false;
   }
   
+  /**
+   * @return the name of the nonterminal the alternative starts with, if it starts with one
+   */
+  public Optional<String> getLeftmostNonTerminalName(final ASTAlt productionAlternative) {
+    final List<ASTRuleComponent> nodes = ComponentCollector.getAllComponents(productionAlternative);
+    if (!nodes.isEmpty() && nodes.getFirst() instanceof ASTNonTerminal leftmostNonterminal) {
+      return Optional.of(leftmostNonterminal.getName());
+    }
+    return Optional.empty();
+  }
+
   public boolean isAlternativeLeftRecursive(final ASTAlt productionAlternative,
       final Collection<String> names) {
     final List<ASTRuleComponent> nodes = ComponentCollector.getAllComponents(productionAlternative);

@@ -294,7 +294,8 @@ public class Grammar2ParseVisitor implements GrammarVisitor2, GrammarHandler {
 
     // Finally, expand left-recursive rules
     List<InterfaceInliningAlt> alts = new ArrayList<>();
-    boolean isLeft = grammarTransformationMethods.expandAlternatives(sortedImplementers, alts, grammarInfo);
+    boolean isLeft = grammarTransformationMethods.inlineSingleAltImplementers(symbol,
+        grammarTransformationMethods.expandAlternatives(sortedImplementers, alts, grammarInfo));
 
     List<AltEntry> altEntries = new ArrayList<>();
     for (InterfaceInliningAlt alt : alts) {
