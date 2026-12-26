@@ -85,8 +85,10 @@ which is inherited from `Automata`.
 
 `LetExpr` introduces a new local variable, which is
 visible only in that _scope_ (indicated by keyword).
-`VarDeclaration` defines the new place to define _symbols_ (that have a `Name`).
-There is an extensive infrastructure to manage the definition of names, visibility, etc.
+`VarDeclaration` defines the new place to define _symbols_
+(that have a `Name`).
+There is an extensive infrastructure to manage the definition 
+of names, visibility, etc.
 
 MontiCore compiles the above grammar 
 into `78` classes with in 
