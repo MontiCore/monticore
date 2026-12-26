@@ -19,7 +19,6 @@
 <!-- DO NOT MOVE THIS LINE - docs/README.md references it by line number!!! -->
 
 
-
 [MontiCore](https://www.monticore.de) is a language workbench for the efficient 
 development of domain-specific languages (DSLs). It processes an extended 
 grammar format which defines the DSL and generates Java components for processing 
@@ -75,7 +74,8 @@ The grammar language has a variety of mechanisms to define
 new nonterminals using constants `"!"`, 
 brackets `(..)`, optionals `?`, lists `*`, repetitions `(..||..)+`, etc. 
 The grammar builds an extended version of Statemachines reusing
-existing grammar components, here `Automata`, `MCBasicTypes`, `SetExpressions` and `MCCommonLiterals`.
+existing grammar components, here `Automata`, `MCBasicTypes`,
+`SetExpressions` and `MCCommonLiterals`.
 The grammar has 5 productions introducing 4 new nonterminals
 and overrides `Transition`,
 which is inherited from `Automata`.
