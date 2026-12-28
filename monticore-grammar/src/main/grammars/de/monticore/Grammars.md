@@ -500,7 +500,7 @@ several other grammars are also available:
 * The main nonterminal `RegularExpression` is not part of the expression
   hierarchy and 
   thus regular expressions are not used as ordinary values. Instead 
-  the nonterminal `RegularExpression` is can be used in another places 
+  the nonterminal `RegularExpression` can be used in other places 
   of a language e.g. we do that as additional 
   restriction for String values in input/output channels in architectural languages.
 
