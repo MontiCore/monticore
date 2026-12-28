@@ -49,36 +49,38 @@ component grammar StreamExpressions
    * Examples:
    *   <> denotes the empty stream
    *   <a> is equal to a:<>
-   *   <a,b> is equal to a:<b> and a:b:<>
+   *   <a,b> is semantically equal to a:<b> and a:b:<>
    *   ~ denotes the absence of a real value (shorthand for Abs)
    *     and can be used within streams of type Topt only
-   *   <a,~> is equal to a:Abs:<>
-   *   <~,~,a,b> is equal to Abs:Abs:a:b:<>
+   *     (Topt are streams with at most one message per time slot)
+   *   <a,~> is thus semantically equal to a:Abs:<>
+   *   <~,~,a,b> is semantically equal to Abs:Abs:a:b:<>
    *   Tick denotes the end of a time slice
    *     and can be used in Event streams only
    *   <Tick,a> is equal to Tick:a:<>
    *
    * In the Focus-theory Streams can be of different kinds. 
-   * This is Denoted using keywords as a prefix to clarify
+   * This is denoted using keywords as a prefix to clarify
    * which kind of stream is meant:
-   *  Event<a,b,Tick,c>  
-   *    Is a stream of events and allows to model
+   *  Event<a,b,Tick,Tick,c>  
+   *    Is a stream of events a,b,c and allows to model
    *    time progress explicitly.
    *    Several or even no events per time slice are possible.
    *  Sync<a,b,c,d>  
    *    is a stream of values where exactly one value
-   *    occurs in one time slice.
+   *    occurs in one time slice, so, time progress is clearly defined
+   *    but remains implicit.
    *  Topt<a,b,~,d>
    *    This is a variant of Sync, where time slices 
-   *    may also be empty (i.e. values are absent)
+   *    may also be empty (i.e. values are absent).
    *  Untimed<a,b,c>
    *    This is the most abstract and simplest form of Stream. 
-   *    We know the order of events but have no informations
-   *    about the timing. 
+   *    We know the order of events but have no information
+   *    about timing. 
    *
-   * For a complete definition it is also possible to add the
+   * For a complete definition it is also useful to add the
    * type of the elements (events/signals). i.E.:
-   *    Event<int><2,3,5>
+   *    Event<int><2,3,Tick,5>
    * is a stream of integers. Note that "Tick" is not an integer
    * but belongs to the stream API.
    *
@@ -86,17 +88,18 @@ component grammar StreamExpressions
    * (unless the context defines it otherwise) and the 
    * value type can be derived through inference.
    *
-   * We use noSpace for the syntax: 
-   * The Stream constructor has to bind harder than name
-   * expressions to avoid the scanner recognizing timing
-   * keywords as names
+   * Some note on the syntax (and parseability):
+   *   We use MontiCore's noSpace-operator for the syntax: 
+   *   The Stream constructor has to bind harder than name
+   *   expressions to avoid the scanner recognizing timing
+   *   keywords as names.
    */
   StreamConstructorExpression implements Expression <360> =
     ({noSpace(2)}?
-        timing:[key("Event")
-      | key("Sync")
-      | key("Topt")
-      | key("Untimed")])?
+        timing:[  key("Event")
+                | key("Sync")
+                | key("Topt")
+                | key("Untimed")])?
     ("<" MCTypeArgument {noSpace(2)}? ">")?
     "<" (StreamConstructorElement || ",")* ">";
 
