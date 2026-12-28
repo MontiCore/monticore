@@ -28,8 +28,8 @@ component grammar OptionalOperators
 {
 
   /**
-   * `~~~` creates an empty optional value.
-   * E.g., `Optional<type> x = ~~~;` initializes x with an empty optional.
+   * `~~~` creates an optional value, namely the absent indication.
+   * E.g., `Optional<type> x = ~~~;` initializes x with this absent indicator.
    */
   OptionalEmptyExpression implements Expression =
     "~~~";
