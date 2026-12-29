@@ -31,7 +31,7 @@ public class Builders4Test {
     t8 =  G2Mill.tBuilder().build();
     t9 =  G2Mill.tBuilder().build();
     t10 =  G2Mill.tBuilder().build();
-	// MB: Die beiden n�chsten Zeilen k�nnen erst nach dem n�chsten
+	// MB: TODO: Die beiden naechsten Zeilen koennen erst nach dem naechsten
 	// Release aus. Das reset der SuperGrammar funktioniert erst dann.
     G1Mill.reset();
     G2Mill.reset();
