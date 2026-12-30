@@ -31,7 +31,8 @@ Dotted lines are implicit requirements, e.g.,
 certain expressions depend on appropriate literals.
 <div style="width: 100%">
 <object type="image/svg+xml" data="../GrammarFeature.dot.svg" style="display:block; width: 100%;">
-This picture is only visible on the hosted documentation at <a href="https://monticore.github.io/monticore/monticore-grammar/src/main/grammars/de/monticore/Grammars/">monticore.de</a>.
+  This picture is only visible on the hosted documentation at 
+  <a href="https://monticore.github.io/monticore/monticore-grammar/src/main/grammars/de/monticore/Grammars/">monticore.de</a>.
 </object>
 </div>
 
