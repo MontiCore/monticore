@@ -3,14 +3,13 @@ package mc.tfcs;
 
 import de.monticore.runtime.junit.TestWithMCLanguage;
 import mc.testcases.automaton.tr.automatontr.AutomatonTRMill;
-import mc.testcases.automaton.tr.automatontr._ast.ASTITFAutomaton;
 import mc.testcases.automaton.tr.automatontr._ast.ASTAutomatonTFRule;
+import mc.testcases.automaton.tr.automatontr._ast.ASTITFAutomaton;
 import mc.testcases.automaton.tr.automatontr._parser.AutomatonTRParser;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.util.Optional;
-
-import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -18,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 public class TransformationRuleParserTest {
 
   @Test
-  public void testRule() throws IOException {
+  public void testRule() throws  IOException {
     String inputFile = "src/test/resources/SimpleRule.mtr";
     AutomatonTRParser parser = AutomatonTRMill.parser();
 

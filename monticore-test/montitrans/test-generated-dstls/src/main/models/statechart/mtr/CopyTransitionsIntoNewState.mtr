@@ -1,0 +1,9 @@
+/* (c) https://github.com/MontiCore/monticore */
+// copies two transitions of a state into a newly created inner state
+{
+  state $S {
+    [[ :- state $newState { Transition $T1 Transition $T2 } ]]
+    Transition $T1
+    Transition $T2
+  }
+}

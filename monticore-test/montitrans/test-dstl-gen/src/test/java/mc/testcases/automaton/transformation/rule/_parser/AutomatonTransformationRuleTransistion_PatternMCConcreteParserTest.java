@@ -17,13 +17,13 @@ public class AutomatonTransformationRuleTransistion_PatternMCConcreteParserTest 
 
   @Test
   public void testParse() throws IOException {
-    Optional<ASTTransition_Pat> transitionPattern = Optional.empty();
     String input = "Transition $T [[ $from-$activate>$to; ]]";
     AutomatonTRParser p = AutomatonTRMill.parser();
-    transitionPattern = p.parse_StringTransition_Pat(input);
+    
+    Optional<ASTTransition_Pat> transitionPattern = p.parse_StringTransition_Pat(input);
     assertFalse(p.hasErrors());
-
     assertTrue(transitionPattern.isPresent());
+    
     assertEquals("$T", transitionPattern.get().getSchemaVarName());
   }
 

@@ -1,0 +1,5 @@
+/* (c) https://github.com/MontiCore/monticore */
+// moves all top-level states into a newly created state
+statechart $_ {
+  [[ list [[ State $SUB ]] :- state $newState { State $SUB } ]]
+}
