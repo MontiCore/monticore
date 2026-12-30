@@ -11,7 +11,6 @@ import de.monticore.values.MCValue;
 
 import java.util.Collections;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -102,24 +101,6 @@ public final class TraceSymbol implements ISymbol {
   public ASTNode getAstNode() {
     throw new IllegalStateException(
       "Trace symbol '" + fullName + "' has no AST node.");
-  }
-
-  /**
-   * Two trace symbols are equal if they have the same kind and full name,
-   * as they then stand for the same symbol.
-   * Hence, the same symbol read from different trace files
-   * results in equal trace symbols.
-   */
-  @Override
-  public boolean equals(Object other) {
-    return other instanceof TraceSymbol symbol
-      && kind.equals(symbol.kind)
-      && fullName.equals(symbol.fullName);
-  }
-
-  @Override
-  public int hashCode() {
-    return Objects.hash(kind, fullName);
   }
 
   @Override

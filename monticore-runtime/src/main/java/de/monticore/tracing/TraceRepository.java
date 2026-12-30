@@ -23,7 +23,9 @@ import java.util.Optional;
  * share a trace:
  * the trace has the symbol and the location of the first one,
  * and the relations of both.
- * Traces of such symbols must be stored in separate repositories.
+ * Likewise, relations of the same type to two such symbols are equal,
+ * so that a trace keeps only the first one.
+ * Traces of such symbols, and relations to them, must be stored in separate repositories.
  * <p>
  * The repository is not a {@link Map},
  * as it ensures that each trace is stored under the full name of its symbol,

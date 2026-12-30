@@ -37,6 +37,12 @@ public class SymbolTrace {
   protected final SourcePosition position;
 
   /**
+   * The position where the symbol's definition ends,
+   * or null if it is unknown.
+   */
+  protected final SourcePosition endPosition;
+
+  /**
    * The documentation, or null if there is none.
    */
   protected final String documentation;
@@ -46,6 +52,7 @@ public class SymbolTrace {
   /**
    * Creates the trace of a symbol of a language,
    * located at the symbol's source position.
+   * The definition ends where the symbol's AST node ends, if it has one.
    * Its documentation is the text of the comments before the symbol's AST node,
    * see {@link #documentationOf(ISymbol)}.
    *
@@ -53,21 +60,35 @@ public class SymbolTrace {
    */
   public SymbolTrace(ISymbol symbol) {
     this(symbol, Preconditions.checkNotNull(symbol).getSourcePosition(),
-      documentationOf(symbol));
+      endPositionOf(symbol), documentationOf(symbol));
   }
 
   /**
    * @param symbol        the traced symbol
-   * @param position      the position of the symbol's definition;
+   * @param position      the position where the symbol's definition starts;
    *                      a position without a file name stands for an unknown location
+   * @param endPosition   the position where the symbol's definition ends, if known
    * @param documentation the documentation of the symbol;
    *                      blank documentation stands for none
    */
-  public SymbolTrace(ISymbol symbol, SourcePosition position, String documentation) {
+  public SymbolTrace(ISymbol symbol, SourcePosition position,
+                     Optional<SourcePosition> endPosition, String documentation) {
     this.symbol = Preconditions.checkNotNull(symbol);
     this.position = Preconditions.checkNotNull(position);
+    this.endPosition = Preconditions.checkNotNull(endPosition).orElse(null);
     Preconditions.checkNotNull(documentation);
     this.documentation = documentation.isBlank() ? null : documentation;
+  }
+
+  /**
+   * @return the end position of the symbol's AST node;
+   * empty if the symbol has no AST node, or the node has no end position
+   */
+  public static Optional<SourcePosition> endPositionOf(ISymbol symbol) {
+    Preconditions.checkNotNull(symbol);
+    return symbol.isPresentAstNode() && symbol.getAstNode().isPresent_SourcePositionEnd()
+      ? Optional.of(symbol.getAstNode().get_SourcePositionEnd())
+      : Optional.empty();
   }
 
   /**
@@ -91,7 +112,7 @@ public class SymbolTrace {
   }
 
   /**
-   * @return the position of the symbol's definition;
+   * @return the position where the symbol's definition starts;
    * a position without a file name stands for an unknown location
    */
   public SourcePosition getPosition() {
@@ -99,7 +120,14 @@ public class SymbolTrace {
   }
 
   /**
-   * @return the location of the symbol's definition as {@code file:line:column},
+   * @return the position where the symbol's definition ends, if known
+   */
+  public Optional<SourcePosition> getEndPosition() {
+    return Optional.ofNullable(endPosition);
+  }
+
+  /**
+   * @return the start of the symbol's definition as {@code file:line:column},
    * if known
    */
   public Optional<String> getArtifactPath() {

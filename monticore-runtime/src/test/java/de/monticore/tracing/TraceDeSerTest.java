@@ -53,8 +53,9 @@ public class TraceDeSerTest {
   }
 
   /**
-   * @return a DeSer whose "Symbols2Json" serializes test symbols with the
-   * kind {@link #KIND}, as a language's Symbols2Json would
+   * @return a DeSer whose "Symbols2Json" serializes test symbols
+   * with the kind {@link #KIND},
+   * as a language's Symbols2Json would
    */
   protected TraceDeSer deSer() {
     ITraverser symbols2Json = new ITraverser() {
@@ -109,7 +110,11 @@ public class TraceDeSerTest {
     assertEquals(describe(original), describe(loaded));
     SymbolTrace loadedB = loaded.findTrace("a.B").orElseThrow();
     assertEquals(Optional.of("B.m:2:3"), loadedB.getArtifactPath());
-    assertEquals(new TraceSymbol(KIND, "B", "a.B", "a"), loadedB.getSymbol());
+    TraceSymbol symbolB = assertInstanceOf(TraceSymbol.class, loadedB.getSymbol());
+    assertEquals(KIND, symbolB.getKind());
+    assertEquals("B", symbolB.getName());
+    assertEquals("a.B", symbolB.getFullName());
+    assertEquals("a", symbolB.getPackageName());
     assertEquals(2, loaded.findTrace(c).orElseThrow()
       .getRelations(SatisfiesRelation.KIND).size());
     assertTrue(loaded.findTrace(c).orElseThrow().getRelations().stream()
@@ -257,11 +262,51 @@ public class TraceDeSerTest {
 
     TraceRepository withDrive = new TraceRepository();
     SymbolTrace traceWithDrive = withDrive.addTraceIfAbsent(new SymbolTrace(
-      new TestSymbol("a", "A", null), new SourcePosition(3, 5, "C:\\models\\A.m"), ""));
+      new TestSymbol("a", "A", null), new SourcePosition(3, 5, "C:\\models\\A.m"),
+      Optional.of(new SourcePosition(7, 1, "C:\\models\\A.m")), ""));
     assertEquals(Optional.of("C:\\models\\A.m:3:5"), traceWithDrive.getArtifactPath());
-    assertEquals(traceWithDrive.getArtifactPath(),
-      deSer.deserialize(deSer.serialize(withDrive))
-        .findTrace("a.A").orElseThrow().getArtifactPath());
+    SymbolTrace loadedWithDrive = deSer.deserialize(deSer.serialize(withDrive))
+      .findTrace("a.A").orElseThrow();
+    assertEquals(traceWithDrive.getArtifactPath(), loadedWithDrive.getArtifactPath());
+    assertEquals(traceWithDrive.getEndPosition(), loadedWithDrive.getEndPosition());
+  }
+
+  @Test
+  public void testEndPositionFromAstNode() {
+    ASTNode node = new ASTCNodeMock();
+    node.set_SourcePositionEnd(new SourcePosition(9, 2, "A.m"));
+    TraceRepository repository = new TraceRepository();
+    SymbolTrace trace = repository.getTrace(
+      new TestSymbol("a", "A", "A.m:1:1").withAstNode(node));
+    repository.getTrace(new TestSymbol("a", "B", "B.m:1:1").withAstNode(new ASTCNodeMock()));
+    repository.getTrace(new TestSymbol("a", "C", "C.m:1:1"));
+    assertEquals(Optional.of(new SourcePosition(9, 2, "A.m")), trace.getEndPosition());
+
+    TraceDeSer deSer = deSer();
+    TraceRepository loaded = deSer.deserialize(deSer.serialize(repository));
+
+    assertEquals(trace.getEndPosition(),
+      loaded.findTrace("a.A").orElseThrow().getEndPosition());
+    assertTrue(loaded.findTrace("a.B").orElseThrow().getEndPosition().isEmpty());
+    assertTrue(loaded.findTrace("a.C").orElseThrow().getEndPosition().isEmpty());
+    assertTrue(Log.getFindings().isEmpty());
+  }
+
+  @Test
+  public void testMalformedEndPositionFails() {
+    for (String end : List.of("9", "9:x", "9:2:1", "")) {
+      Log.clearFindings();
+      String json = "{\"kind\":\"de.monticore.tracing.TraceRepository\",\"traces\":[{"
+        + "\"kind\":\"de.monticore.tracing.SymbolTrace\","
+        + "\"symbol\":{\"kind\":\"k\",\"fullName\":\"a.A\"},"
+        + "\"artifactPath\":\"A.m:1:1\",\"endPosition\":\"" + end + "\"}]}";
+
+      SymbolTrace trace = new TraceDeSer().deserialize(json).findTrace("a.A").orElseThrow();
+
+      assertErrorCodes("0xA7505");
+      assertEquals(Optional.of("A.m:1:1"), trace.getArtifactPath());
+      assertTrue(trace.getEndPosition().isEmpty(), "only the end is unknown");
+    }
   }
 
   @Test

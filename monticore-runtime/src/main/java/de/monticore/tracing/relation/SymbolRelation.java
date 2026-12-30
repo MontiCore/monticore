@@ -60,6 +60,8 @@ public abstract class SymbolRelation {
    * Targets are compared by full name, not as objects,
    * so that a relation read from a trace file
    * equals the relation it was written from.
+   * As a consequence, relations of the same kind
+   * to symbols of different kinds with the same full name are equal.
    */
   @Override
   public boolean equals(Object other) {

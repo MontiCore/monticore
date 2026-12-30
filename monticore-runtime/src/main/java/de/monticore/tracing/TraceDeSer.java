@@ -66,12 +66,13 @@ public class TraceDeSer {
   public static final String TRACES = "traces";
   public static final String SYMBOL = "symbol";
   public static final String ARTIFACT_PATH = "artifactPath";
+  public static final String END_POSITION = "endPosition";
   public static final String DOCUMENTATION = "documentation";
   public static final String RELATIONS = "relations";
 
   /**
-   * The traverser of the Symbols2Json of the traced symbols' language, if
-   * any, and the printer it prints to.
+   * The traverser of the Symbols2Json of the traced symbols' language, if any,
+   * and the printer it prints to.
    */
   protected final Optional<ITraverser> symbols2Json;
   protected final Optional<JsonPrinter> symbols2JsonPrinter;
@@ -195,7 +196,11 @@ public class TraceDeSer {
     printer.beginObject(SYMBOL);
     serializeSymbolMembers(printer, trace.getSymbol(), kind.get());
     printer.endObject();
-    trace.getArtifactPath().ifPresent(path -> printer.member(ARTIFACT_PATH, path));
+    trace.getArtifactPath().ifPresent(path -> {
+      printer.member(ARTIFACT_PATH, path);
+      trace.getEndPosition().ifPresent(end ->
+        printer.member(END_POSITION, end.getLine() + ":" + end.getColumn()));
+    });
     trace.getDocumentation().ifPresent(text -> printer.member(DOCUMENTATION, text));
     printer.beginArray(RELATIONS);
     for (SymbolRelation relation : trace.getRelations()) {
@@ -271,7 +276,8 @@ public class TraceDeSer {
    * Deserializes a repository.
    * Malformed parts are reported via {@link Log#error(String)} and skipped:
    * a malformed trace or relation is left out,
-   * and a malformed artifact path stands for an unknown location.
+   * a malformed artifact path stands for an unknown location,
+   * and a malformed end position for an unknown end.
    */
   public TraceRepository deserialize(String json) {
     Preconditions.checkNotNull(json);
@@ -303,8 +309,11 @@ public class TraceDeSer {
       .filter(path -> !path.isBlank())
       .flatMap(this::deserializeArtifactPath)
       .orElseGet(SourcePosition::getDefaultSourcePosition);
-    SymbolTrace trace = repository.addTraceIfAbsent(new SymbolTrace(symbol.get(), position,
-      json.getStringMemberOpt(DOCUMENTATION).orElse("")));
+    Optional<SourcePosition> endPosition = position.getFileName()
+      .flatMap(file -> json.getStringMemberOpt(END_POSITION)
+        .flatMap(end -> deserializeEndPosition(end, file)));
+    SymbolTrace trace = repository.addTraceIfAbsent(new SymbolTrace(symbol.get(),
+      position, endPosition, json.getStringMemberOpt(DOCUMENTATION).orElse("")));
     for (JsonElement relation : json.getArrayMemberOpt(RELATIONS).orElse(List.of())) {
       Optional.ofNullable(relation.getAsJsonObject())
         .flatMap(this::deserializeRelation)
@@ -332,6 +341,26 @@ public class TraceDeSer {
     }
     Log.error("0xA7509 Artifact path '" + path
       + "' is not of the form 'file:line:column'.");
+    return Optional.empty();
+  }
+
+  /**
+   * @param end  {@code line:column}
+   * @param file the file of the start position, as a definition is in one file
+   * @return the source position, or empty if the end position is malformed
+   */
+  protected Optional<SourcePosition> deserializeEndPosition(String end, String file) {
+    String[] parts = end.split(":", -1);
+    if (parts.length == 2) {
+      try {
+        return Optional.of(new SourcePosition(
+          Integer.parseInt(parts[0]), Integer.parseInt(parts[1]), file));
+      } catch (NumberFormatException e) {
+        // reported below
+      }
+    }
+    Log.error("0xA7505 End position '" + end
+      + "' is not of the form 'line:column'.");
     return Optional.empty();
   }
 

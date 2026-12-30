@@ -16,7 +16,7 @@ and the Symbols2Json it already has.
 ## Concepts
 
 * A **trace** (`SymbolTrace`) belongs to one symbol, the traced symbol.
-  It records where the symbol is defined,
+  It records where the symbol's definition starts and, if known, ends,
   its documentation,
   i.e., the comments before its definition,
   and its relations.
@@ -102,6 +102,7 @@ An example file:
         "packageName": "shop"
       },
       "artifactPath": "models/shop/Controller.arc:5:0",
+      "endPosition": "12:1",
       "documentation": "/** Controls the checkout. */",
       "relations": [
         {
@@ -122,9 +123,13 @@ An example file:
 The `kind` of the repository and of a trace says what the JSON object contains,
 as the kind of a serialized symbol does,
 so that, e.g., a symbol table is not read as a trace file.
-The `artifactPath` is the location of the symbol's definition,
+The `artifactPath` is the start of the symbol's definition,
 `file:line:column`;
-it is the path of the model as the language's tool read it.
+the file is the path of the model as the language's tool read it.
+The `endPosition` is the end of the definition in the same file,
+`line:column`.
+It is left out if it is unknown,
+e.g., because the symbol was loaded from a symbol table and has no AST node.
 
 Problems in a file are reported via `Log.error`,
 and the affected parts are skipped.
@@ -160,10 +165,11 @@ which keep the kind and are stored again unchanged.
   because the kind of a symbol is only known with its language's Symbols2Json.
   Hence, symbols of different kinds with the same full name share a trace
   in a repository.
-  Trace such symbols in separate repositories.
+  Relations of the same type to two such symbols are equal,
+  so a trace keeps only the first one.
+  Trace such symbols, and relations to them, in separate repositories.
 * A `TraceSymbol` only supports the name queries of a symbol.
   It has no AST node and no enclosing scope,
   so it cannot be used, e.g., for resolving.
 * The documentation is the text of the comments,
   including their delimiters, e.g., `/**`.
-* A trace records the start of the symbol's definition only.
