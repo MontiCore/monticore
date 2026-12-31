@@ -12,7 +12,10 @@ import org.antlr.v4.runtime.misc.IntervalSet;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.function.Consumer;
 
 /**
@@ -92,6 +95,12 @@ public abstract class MCBuildVisitor {
   protected IntervalSet commentSet = new IntervalSet();
 
   /**
+   * The pre-comments of the nodes visited so far, by the index of the first token of the node.
+   * Only contains nodes with pre-comments.
+   */
+  protected TreeMap<Integer, List<Comment>> preComments = new TreeMap<>();
+
+  /**
    * Collect fresh tokens on the {@link MCBuildVisitor#commentChannel} channel and store them as pre-comments
    * @param builder the builder to store the pre-comments on
    * @param ctx the context object to walk up to
@@ -114,6 +123,9 @@ public abstract class MCBuildVisitor {
 
     doComments(builder::add_PreComment, start, ctx.start.getTokenIndex());
     pevPreCommentTokenIndex = ctx.start.getTokenIndex();
+    if (!builder.isEmpty_PreComments()) {
+      preComments.put(ctx.start.getTokenIndex(), builder.get_PreCommentList());
+    }
   }
 
   /**
@@ -179,6 +191,7 @@ public abstract class MCBuildVisitor {
    * @param stop        {@link IntervalSet#complement(int, int)}
    */
   protected void doComments(Consumer<Comment> addConsumer, int start, int stop) {
+    takeBackComments(addConsumer, stop);
     tokenIndex = stop;
     @Nullable
     IntervalSet actual = commentSet.complement(start, stop);
@@ -203,6 +216,30 @@ public abstract class MCBuildVisitor {
           System.err.println("found " + t.getText() + " at " + t.getTokenIndex());
         addConsumer.accept(createComment(t));
       }
+    }
+  }
+
+  /**
+   * The children of a node are visited grouped by their kind instead of in the order of the source.
+   * Thus, a node behind the current one might have been visited before it and has already taken all
+   * comments in front of itself. This moves those up to the given token to the current node.
+   *
+   * @param addConsumer e.g. {@link ASTNode#add_PreComment(Comment)}
+   * @param stop        the index of the last token which might be a comment of the current node
+   */
+  protected void takeBackComments(Consumer<Comment> addConsumer, int stop) {
+    Map.Entry<Integer, List<Comment>> nodeBehind = preComments.higherEntry(stop);
+    // Nothing to do if the nodes are visited in the order of the source
+    if (nodeBehind == null) return;
+
+    SourcePosition stopPosition = computePosition(bufferedTokenStream.get(stop));
+    Iterator<Comment> comments = nodeBehind.getValue().iterator();
+    while (comments.hasNext()) {
+      Comment comment = comments.next();
+      // The remaining comments are behind the current node
+      if (comment.get_SourcePositionStart().compareTo(stopPosition) > 0) return;
+      comments.remove();
+      addConsumer.accept(comment);
     }
   }
 
