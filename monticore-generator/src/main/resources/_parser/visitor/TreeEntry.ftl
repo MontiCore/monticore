@@ -22,8 +22,8 @@ ${tc.signature("prodname", "t")}
     <#if withCondition>   } </#if>
 <#elseif (t.getSubrule())??>
     var subruleast = (ASTNode) ctx.${t.getSubrule()}.accept(this);
-    // copy comments onto the subrule
-    subruleast.addAll_PreComments(_builder.get_PreCommentList());
+    // copy comments onto the subrule (pre-comments: the same list, as some might be taken back)
+    subruleast.set_PreCommentList(_builder.get_PreCommentList());
     subruleast.addAll_PostComments(_builder.get_PostCommentList());
     return subruleast;
 <#elseif (t.getCast())??>

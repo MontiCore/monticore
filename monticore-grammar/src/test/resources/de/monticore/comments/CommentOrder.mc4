@@ -1,0 +1,15 @@
+/* (c) https://github.com/MontiCore/monticore */
+package de.monticore.comments;
+
+grammar CommentOrder {
+
+  /** about X */
+  external X;
+
+  /** about I */
+  interface I;
+
+  /** about C */
+  C = X;
+
+}
