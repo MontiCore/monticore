@@ -165,7 +165,7 @@ public abstract class MCBuildVisitor {
     @Nullable
     List<Token> hiddenRight = bufferedTokenStream.getHiddenTokensToRight(stop, this.commentChannel);
     if (hiddenRight != null) {
-      stop = Math.max(stop, hiddenRight.stream().map(Token::getTokenIndex).min(Integer::compare).orElse(Integer.MAX_VALUE));
+      stop = Math.max(stop, hiddenRight.stream().map(Token::getTokenIndex).max(Integer::compare).orElse(Integer.MAX_VALUE));
     }
     this.doComments(node::add_PostComment, ctx.start.getTokenIndex(), stop);
   }
